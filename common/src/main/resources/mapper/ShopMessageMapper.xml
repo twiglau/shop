@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.twiglau.shop.common.mapper.ShopMessageMapper">
+  <resultMap id="BaseResultMap" type="org.twiglau.shop.common.pojo.ShopMessage">
+    <!--@mbg.generated-->
+    <!--@Table shop_message-->
+    <id column="messagae_id" jdbcType="INTEGER" property="messagaeId" />
+    <result column="message_content" jdbcType="LONGVARCHAR" property="messageContent" />
+    <result column="exchange_name" jdbcType="VARCHAR" property="exchangeName" />
+    <result column="message_routing_key" jdbcType="VARCHAR" property="messageRoutingKey" />
+    <result column="exchange_routing_key" jdbcType="VARCHAR" property="exchangeRoutingKey" />
+    <result column="message_status" jdbcType="INTEGER" property="messageStatus" />
+    <result column="create_time" jdbcType="TIMESTAMP" property="createTime" />
+    <result column="update_time" jdbcType="TIMESTAMP" property="updateTime" />
+  </resultMap>
+  <sql id="Base_Column_List">
+    <!--@mbg.generated-->
+    messagae_id, message_content, exchange_name, message_routing_key, exchange_routing_key, 
+    message_status, create_time, update_time
+  </sql>
+  <select id="selectByPrimaryKey" parameterType="java.lang.Integer" resultMap="BaseResultMap">
+    <!--@mbg.generated-->
+    select 
+    <include refid="Base_Column_List" />
+    from shop_message
+    where messagae_id = #{messagaeId,jdbcType=INTEGER}
+  </select>
+  <delete id="deleteByPrimaryKey" parameterType="java.lang.Integer">
+    <!--@mbg.generated-->
+    delete from shop_message
+    where messagae_id = #{messagaeId,jdbcType=INTEGER}
+  </delete>
+  <insert id="insert" keyColumn="messagae_id" keyProperty="messagaeId" parameterType="org.twiglau.shop.common.pojo.ShopMessage" useGeneratedKeys="true">
+    <!--@mbg.generated-->
+    insert into shop_message (message_content, exchange_name, 
+      message_routing_key, exchange_routing_key, 
+      message_status, create_time, update_time
+      )
+    values (#{messageContent,jdbcType=LONGVARCHAR}, #{exchangeName,jdbcType=VARCHAR}, 
+      #{messageRoutingKey,jdbcType=VARCHAR}, #{exchangeRoutingKey,jdbcType=VARCHAR}, 
+      #{messageStatus,jdbcType=INTEGER}, #{createTime,jdbcType=TIMESTAMP}, #{updateTime,jdbcType=TIMESTAMP}
+      )
+  </insert>
+  <insert id="insertSelective" keyColumn="messagae_id" keyProperty="messagaeId" parameterType="org.twiglau.shop.common.pojo.ShopMessage" useGeneratedKeys="true">
+    <!--@mbg.generated-->
+    insert into shop_message
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="messageContent != null">
+        message_content,
+      </if>
+      <if test="exchangeName != null">
+        exchange_name,
+      </if>
+      <if test="messageRoutingKey != null">
+        message_routing_key,
+      </if>
+      <if test="exchangeRoutingKey != null">
+        exchange_routing_key,
+      </if>
+      <if test="messageStatus != null">
+        message_status,
+      </if>
+      <if test="createTime != null">
+        create_time,
+      </if>
+      <if test="updateTime != null">
+        update_time,
+      </if>
+    </trim>
+    <trim prefix="values (" suffix=")" suffixOverrides=",">
+      <if test="messageContent != null">
+        #{messageContent,jdbcType=LONGVARCHAR},
+      </if>
+      <if test="exchangeName != null">
+        #{exchangeName,jdbcType=VARCHAR},
+      </if>
+      <if test="messageRoutingKey != null">
+        #{messageRoutingKey,jdbcType=VARCHAR},
+      </if>
+      <if test="exchangeRoutingKey != null">
+        #{exchangeRoutingKey,jdbcType=VARCHAR},
+      </if>
+      <if test="messageStatus != null">
+        #{messageStatus,jdbcType=INTEGER},
+      </if>
+      <if test="createTime != null">
+        #{createTime,jdbcType=TIMESTAMP},
+      </if>
+      <if test="updateTime != null">
+        #{updateTime,jdbcType=TIMESTAMP},
+      </if>
+    </trim>
+  </insert>
+  <update id="updateByPrimaryKeySelective" parameterType="org.twiglau.shop.common.pojo.ShopMessage">
+    <!--@mbg.generated-->
+    update shop_message
+    <set>
+      <if test="messageContent != null">
+        message_content = #{messageContent,jdbcType=LONGVARCHAR},
+      </if>
+      <if test="exchangeName != null">
+        exchange_name = #{exchangeName,jdbcType=VARCHAR},
+      </if>
+      <if test="messageRoutingKey != null">
+        message_routing_key = #{messageRoutingKey,jdbcType=VARCHAR},
+      </if>
+      <if test="exchangeRoutingKey != null">
+        exchange_routing_key = #{exchangeRoutingKey,jdbcType=VARCHAR},
+      </if>
+      <if test="messageStatus != null">
+        message_status = #{messageStatus,jdbcType=INTEGER},
+      </if>
+      <if test="createTime != null">
+        create_time = #{createTime,jdbcType=TIMESTAMP},
+      </if>
+      <if test="updateTime != null">
+        update_time = #{updateTime,jdbcType=TIMESTAMP},
+      </if>
+    </set>
+    where messagae_id = #{messagaeId,jdbcType=INTEGER}
+  </update>
+  <update id="updateByPrimaryKey" parameterType="org.twiglau.shop.common.pojo.ShopMessage">
+    <!--@mbg.generated-->
+    update shop_message
+    set message_content = #{messageContent,jdbcType=LONGVARCHAR},
+      exchange_name = #{exchangeName,jdbcType=VARCHAR},
+      message_routing_key = #{messageRoutingKey,jdbcType=VARCHAR},
+      exchange_routing_key = #{exchangeRoutingKey,jdbcType=VARCHAR},
+      message_status = #{messageStatus,jdbcType=INTEGER},
+      create_time = #{createTime,jdbcType=TIMESTAMP},
+      update_time = #{updateTime,jdbcType=TIMESTAMP}
+    where messagae_id = #{messagaeId,jdbcType=INTEGER}
+  </update>
+</mapper>

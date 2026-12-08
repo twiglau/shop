@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.twiglau.shop.common.mapper.CommentMapper">
+  <resultMap id="BaseResultMap" type="org.twiglau.shop.common.pojo.Comment">
+    <!--@mbg.generated-->
+    <!--@Table `comment`-->
+    <id column="id" jdbcType="BIGINT" property="id" />
+    <result column="product_id" jdbcType="BIGINT" property="productId" />
+    <result column="member_nick_name" jdbcType="VARCHAR" property="memberNickName" />
+    <result column="product_name" jdbcType="VARCHAR" property="productName" />
+    <result column="star" jdbcType="INTEGER" property="star" />
+    <result column="member_ip" jdbcType="VARCHAR" property="memberIp" />
+    <result column="create_time" jdbcType="TIMESTAMP" property="createTime" />
+    <result column="show_status" jdbcType="INTEGER" property="showStatus" />
+    <result column="product_attribute" jdbcType="LONGVARCHAR" property="productAttribute" />
+    <result column="collect_couont" jdbcType="INTEGER" property="collectCouont" />
+    <result column="read_count" jdbcType="INTEGER" property="readCount" />
+    <result column="content" jdbcType="LONGVARCHAR" property="content" />
+    <result column="pics" jdbcType="LONGVARCHAR" property="pics" />
+    <result column="member_icon" jdbcType="VARCHAR" property="memberIcon" />
+    <result column="replay_count" jdbcType="INTEGER" property="replayCount" />
+  </resultMap>
+  <sql id="Base_Column_List">
+    <!--@mbg.generated-->
+    id, product_id, member_nick_name, product_name, star, member_ip, create_time, show_status, 
+    product_attribute, collect_couont, read_count, content, pics, member_icon, replay_count
+  </sql>
+  <select id="selectByPrimaryKey" parameterType="java.lang.Long" resultMap="BaseResultMap">
+    <!--@mbg.generated-->
+    select 
+    <include refid="Base_Column_List" />
+    from `comment`
+    where id = #{id,jdbcType=BIGINT}
+  </select>
+  <delete id="deleteByPrimaryKey" parameterType="java.lang.Long">
+    <!--@mbg.generated-->
+    delete from `comment`
+    where id = #{id,jdbcType=BIGINT}
+  </delete>
+  <insert id="insert" keyColumn="id" keyProperty="id" parameterType="org.twiglau.shop.common.pojo.Comment" useGeneratedKeys="true">
+    <!--@mbg.generated-->
+    insert into `comment` (product_id, member_nick_name, product_name, 
+      star, member_ip, create_time, 
+      show_status, product_attribute, collect_couont, 
+      read_count, content, pics, 
+      member_icon, replay_count)
+    values (#{productId,jdbcType=BIGINT}, #{memberNickName,jdbcType=VARCHAR}, #{productName,jdbcType=VARCHAR}, 
+      #{star,jdbcType=INTEGER}, #{memberIp,jdbcType=VARCHAR}, #{createTime,jdbcType=TIMESTAMP}, 
+      #{showStatus,jdbcType=INTEGER}, #{productAttribute,jdbcType=LONGVARCHAR}, #{collectCouont,jdbcType=INTEGER}, 
+      #{readCount,jdbcType=INTEGER}, #{content,jdbcType=LONGVARCHAR}, #{pics,jdbcType=LONGVARCHAR}, 
+      #{memberIcon,jdbcType=VARCHAR}, #{replayCount,jdbcType=INTEGER})
+  </insert>
+  <insert id="insertSelective" keyColumn="id" keyProperty="id" parameterType="org.twiglau.shop.common.pojo.Comment" useGeneratedKeys="true">
+    <!--@mbg.generated-->
+    insert into `comment`
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="productId != null">
+        product_id,
+      </if>
+      <if test="memberNickName != null">
+        member_nick_name,
+      </if>
+      <if test="productName != null">
+        product_name,
+      </if>
+      <if test="star != null">
+        star,
+      </if>
+      <if test="memberIp != null">
+        member_ip,
+      </if>
+      <if test="createTime != null">
+        create_time,
+      </if>
+      <if test="showStatus != null">
+        show_status,
+      </if>
+      <if test="productAttribute != null">
+        product_attribute,
+      </if>
+      <if test="collectCouont != null">
+        collect_couont,
+      </if>
+      <if test="readCount != null">
+        read_count,
+      </if>
+      <if test="content != null">
+        content,
+      </if>
+      <if test="pics != null">
+        pics,
+      </if>
+      <if test="memberIcon != null">
+        member_icon,
+      </if>
+      <if test="replayCount != null">
+        replay_count,
+      </if>
+    </trim>
+    <trim prefix="values (" suffix=")" suffixOverrides=",">
+      <if test="productId != null">
+        #{productId,jdbcType=BIGINT},
+      </if>
+      <if test="memberNickName != null">
+        #{memberNickName,jdbcType=VARCHAR},
+      </if>
+      <if test="productName != null">
+        #{productName,jdbcType=VARCHAR},
+      </if>
+      <if test="star != null">
+        #{star,jdbcType=INTEGER},
+      </if>
+      <if test="memberIp != null">
+        #{memberIp,jdbcType=VARCHAR},
+      </if>
+      <if test="createTime != null">
+        #{createTime,jdbcType=TIMESTAMP},
+      </if>
+      <if test="showStatus != null">
+        #{showStatus,jdbcType=INTEGER},
+      </if>
+      <if test="productAttribute != null">
+        #{productAttribute,jdbcType=LONGVARCHAR},
+      </if>
+      <if test="collectCouont != null">
+        #{collectCouont,jdbcType=INTEGER},
+      </if>
+      <if test="readCount != null">
+        #{readCount,jdbcType=INTEGER},
+      </if>
+      <if test="content != null">
+        #{content,jdbcType=LONGVARCHAR},
+      </if>
+      <if test="pics != null">
+        #{pics,jdbcType=LONGVARCHAR},
+      </if>
+      <if test="memberIcon != null">
+        #{memberIcon,jdbcType=VARCHAR},
+      </if>
+      <if test="replayCount != null">
+        #{replayCount,jdbcType=INTEGER},
+      </if>
+    </trim>
+  </insert>
+  <update id="updateByPrimaryKeySelective" parameterType="org.twiglau.shop.common.pojo.Comment">
+    <!--@mbg.generated-->
+    update `comment`
+    <set>
+      <if test="productId != null">
+        product_id = #{productId,jdbcType=BIGINT},
+      </if>
+      <if test="memberNickName != null">
+        member_nick_name = #{memberNickName,jdbcType=VARCHAR},
+      </if>
+      <if test="productName != null">
+        product_name = #{productName,jdbcType=VARCHAR},
+      </if>
+      <if test="star != null">
+        star = #{star,jdbcType=INTEGER},
+      </if>
+      <if test="memberIp != null">
+        member_ip = #{memberIp,jdbcType=VARCHAR},
+      </if>
+      <if test="createTime != null">
+        create_time = #{createTime,jdbcType=TIMESTAMP},
+      </if>
+      <if test="showStatus != null">
+        show_status = #{showStatus,jdbcType=INTEGER},
+      </if>
+      <if test="productAttribute != null">
+        product_attribute = #{productAttribute,jdbcType=LONGVARCHAR},
+      </if>
+      <if test="collectCouont != null">
+        collect_couont = #{collectCouont,jdbcType=INTEGER},
+      </if>
+      <if test="readCount != null">
+        read_count = #{readCount,jdbcType=INTEGER},
+      </if>
+      <if test="content != null">
+        content = #{content,jdbcType=LONGVARCHAR},
+      </if>
+      <if test="pics != null">
+        pics = #{pics,jdbcType=LONGVARCHAR},
+      </if>
+      <if test="memberIcon != null">
+        member_icon = #{memberIcon,jdbcType=VARCHAR},
+      </if>
+      <if test="replayCount != null">
+        replay_count = #{replayCount,jdbcType=INTEGER},
+      </if>
+    </set>
+    where id = #{id,jdbcType=BIGINT}
+  </update>
+  <update id="updateByPrimaryKey" parameterType="org.twiglau.shop.common.pojo.Comment">
+    <!--@mbg.generated-->
+    update `comment`
+    set product_id = #{productId,jdbcType=BIGINT},
+      member_nick_name = #{memberNickName,jdbcType=VARCHAR},
+      product_name = #{productName,jdbcType=VARCHAR},
+      star = #{star,jdbcType=INTEGER},
+      member_ip = #{memberIp,jdbcType=VARCHAR},
+      create_time = #{createTime,jdbcType=TIMESTAMP},
+      show_status = #{showStatus,jdbcType=INTEGER},
+      product_attribute = #{productAttribute,jdbcType=LONGVARCHAR},
+      collect_couont = #{collectCouont,jdbcType=INTEGER},
+      read_count = #{readCount,jdbcType=INTEGER},
+      content = #{content,jdbcType=LONGVARCHAR},
+      pics = #{pics,jdbcType=LONGVARCHAR},
+      member_icon = #{memberIcon,jdbcType=VARCHAR},
+      replay_count = #{replayCount,jdbcType=INTEGER}
+    where id = #{id,jdbcType=BIGINT}
+  </update>
+</mapper>

@@ -1,0 +1,20 @@
+server:
+  port: 8000
+
+spring:
+  application:
+    name: eureka-server
+
+eureka:
+  instance:
+    hostname: 47.76.240.160
+    prefer-ip-address: true
+  client:
+    # 单机注册中心：不向自己注册、不从自己拉取注册表
+    register-with-eureka: false
+    fetch-registry: false
+    service-url:
+      defaultZone: http://47.76.240.160:8000/eureka/
+  server:
+    # 开发期关闭自我保护，避免离线实例长期驻留
+    enable-self-preservation: false

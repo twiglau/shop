@@ -1,0 +1,19 @@
+[Unit]
+Description=eureka-server
+# Eureka 是网络服务，需等网络就绪后再启动
+After=network.target
+
+[Service]
+User=root
+# systemd 239 不支持 StandardOutput=append:（需 240+），
+# 故用 sh -c 包一层，由 shell 完成日志追加重定向 >> log 2>&1
+# exec 让 java 进程替换 sh，确保 systemctl stop 的 SIGTERM 能直达 JVM
+ExecStart=/bin/sh -c 'exec /usr/java/jdk1.8/bin/java -jar /home/demo/eureka-server-0.0.1-SNAPSHOT.jar >> /home/demo/eureka-server-0.0.1-SNAPSHOT.log 2>&1'
+
+# systemctl stop 发 SIGTERM，退出码 143 = 128+15，属正常退出，不判为失败
+SuccessExitStatus=143
+# 异常退出时自动重启
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
