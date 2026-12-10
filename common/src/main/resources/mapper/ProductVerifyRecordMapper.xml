@@ -9,12 +9,87 @@
     <result column="create_time" jdbcType="TIMESTAMP" property="createTime" />
     <result column="vertify_man" jdbcType="VARCHAR" property="vertifyMan" />
     <result column="status" jdbcType="INTEGER" property="status" />
-    <result column="detail" jdbcType="LONGVARCHAR" property="detail" />
+    <result column="detail" jdbcType="VARCHAR" property="detail" />
   </resultMap>
+  <sql id="Example_Where_Clause">
+    <!--@mbg.generated-->
+    <where>
+      <foreach collection="oredCriteria" item="criteria" separator="or">
+        <if test="criteria.valid">
+          <trim prefix="(" prefixOverrides="and" suffix=")">
+            <foreach collection="criteria.criteria" item="criterion">
+              <choose>
+                <when test="criterion.noValue">
+                  and ${criterion.condition}
+                </when>
+                <when test="criterion.singleValue">
+                  and ${criterion.condition} #{criterion.value}
+                </when>
+                <when test="criterion.betweenValue">
+                  and ${criterion.condition} #{criterion.value} and #{criterion.secondValue}
+                </when>
+                <when test="criterion.listValue">
+                  and ${criterion.condition}
+                  <foreach close=")" collection="criterion.value" item="listItem" open="(" separator=",">
+                    #{listItem}
+                  </foreach>
+                </when>
+              </choose>
+            </foreach>
+          </trim>
+        </if>
+      </foreach>
+    </where>
+  </sql>
+  <sql id="Update_By_Example_Where_Clause">
+    <!--@mbg.generated-->
+    <where>
+      <foreach collection="example.oredCriteria" item="criteria" separator="or">
+        <if test="criteria.valid">
+          <trim prefix="(" prefixOverrides="and" suffix=")">
+            <foreach collection="criteria.criteria" item="criterion">
+              <choose>
+                <when test="criterion.noValue">
+                  and ${criterion.condition}
+                </when>
+                <when test="criterion.singleValue">
+                  and ${criterion.condition} #{criterion.value}
+                </when>
+                <when test="criterion.betweenValue">
+                  and ${criterion.condition} #{criterion.value} and #{criterion.secondValue}
+                </when>
+                <when test="criterion.listValue">
+                  and ${criterion.condition}
+                  <foreach close=")" collection="criterion.value" item="listItem" open="(" separator=",">
+                    #{listItem}
+                  </foreach>
+                </when>
+              </choose>
+            </foreach>
+          </trim>
+        </if>
+      </foreach>
+    </where>
+  </sql>
   <sql id="Base_Column_List">
     <!--@mbg.generated-->
     id, product_id, create_time, vertify_man, `status`, detail
   </sql>
+  <select id="selectByExample" parameterType="org.twiglau.shop.common.pojo.ProductVerifyRecordExample" resultMap="BaseResultMap">
+    <!--@mbg.generated-->
+    select
+    <if test="distinct">
+      distinct
+    </if>
+    <include refid="Base_Column_List" />
+    from product_verify_record
+    <if test="_parameter != null">
+      <include refid="Example_Where_Clause" />
+    </if>
+    <if test="orderByClause != null">
+      order by ${orderByClause}
+    </if>
+  </select>
   <select id="selectByPrimaryKey" parameterType="java.lang.Long" resultMap="BaseResultMap">
     <!--@mbg.generated-->
     select 
@@ -27,12 +102,19 @@
     delete from product_verify_record
     where id = #{id,jdbcType=BIGINT}
   </delete>
+  <delete id="deleteByExample" parameterType="org.twiglau.shop.common.pojo.ProductVerifyRecordExample">
+    <!--@mbg.generated-->
+    delete from product_verify_record
+    <if test="_parameter != null">
+      <include refid="Example_Where_Clause" />
+    </if>
+  </delete>
   <insert id="insert" keyColumn="id" keyProperty="id" parameterType="org.twiglau.shop.common.pojo.ProductVerifyRecord" useGeneratedKeys="true">
     <!--@mbg.generated-->
     insert into product_verify_record (product_id, create_time, vertify_man, 
       `status`, detail)
     values (#{productId,jdbcType=BIGINT}, #{createTime,jdbcType=TIMESTAMP}, #{vertifyMan,jdbcType=VARCHAR}, 
-      #{status,jdbcType=INTEGER}, #{detail,jdbcType=LONGVARCHAR})
+      #{status,jdbcType=INTEGER}, #{detail,jdbcType=VARCHAR})
   </insert>
   <insert id="insertSelective" keyColumn="id" keyProperty="id" parameterType="org.twiglau.shop.common.pojo.ProductVerifyRecord" useGeneratedKeys="true">
     <!--@mbg.generated-->
@@ -68,10 +150,57 @@
         #{status,jdbcType=INTEGER},
       </if>
       <if test="detail != null">
-        #{detail,jdbcType=LONGVARCHAR},
+        #{detail,jdbcType=VARCHAR},
       </if>
     </trim>
   </insert>
+  <select id="countByExample" parameterType="org.twiglau.shop.common.pojo.ProductVerifyRecordExample" resultType="java.lang.Long">
+    <!--@mbg.generated-->
+    select count(*) from product_verify_record
+    <if test="_parameter != null">
+      <include refid="Example_Where_Clause" />
+    </if>
+  </select>
+  <update id="updateByExampleSelective" parameterType="map">
+    <!--@mbg.generated-->
+    update product_verify_record
+    <set>
+      <if test="record.id != null">
+        id = #{record.id,jdbcType=BIGINT},
+      </if>
+      <if test="record.productId != null">
+        product_id = #{record.productId,jdbcType=BIGINT},
+      </if>
+      <if test="record.createTime != null">
+        create_time = #{record.createTime,jdbcType=TIMESTAMP},
+      </if>
+      <if test="record.vertifyMan != null">
+        vertify_man = #{record.vertifyMan,jdbcType=VARCHAR},
+      </if>
+      <if test="record.status != null">
+        `status` = #{record.status,jdbcType=INTEGER},
+      </if>
+      <if test="record.detail != null">
+        detail = #{record.detail,jdbcType=VARCHAR},
+      </if>
+    </set>
+    <if test="_parameter != null">
+      <include refid="Update_By_Example_Where_Clause" />
+    </if>
+  </update>
+  <update id="updateByExample" parameterType="map">
+    <!--@mbg.generated-->
+    update product_verify_record
+    set id = #{record.id,jdbcType=BIGINT},
+      product_id = #{record.productId,jdbcType=BIGINT},
+      create_time = #{record.createTime,jdbcType=TIMESTAMP},
+      vertify_man = #{record.vertifyMan,jdbcType=VARCHAR},
+      `status` = #{record.status,jdbcType=INTEGER},
+      detail = #{record.detail,jdbcType=VARCHAR}
+    <if test="_parameter != null">
+      <include refid="Update_By_Example_Where_Clause" />
+    </if>
+  </update>
   <update id="updateByPrimaryKeySelective" parameterType="org.twiglau.shop.common.pojo.ProductVerifyRecord">
     <!--@mbg.generated-->
     update product_verify_record
@@ -89,7 +218,7 @@
         `status` = #{status,jdbcType=INTEGER},
       </if>
       <if test="detail != null">
-        detail = #{detail,jdbcType=LONGVARCHAR},
+        detail = #{detail,jdbcType=VARCHAR},
       </if>
     </set>
     where id = #{id,jdbcType=BIGINT}
@@ -101,7 +230,7 @@
       create_time = #{createTime,jdbcType=TIMESTAMP},
       vertify_man = #{vertifyMan,jdbcType=VARCHAR},
       `status` = #{status,jdbcType=INTEGER},
-      detail = #{detail,jdbcType=LONGVARCHAR}
+      detail = #{detail,jdbcType=VARCHAR}
     where id = #{id,jdbcType=BIGINT}
   </update>
 </mapper>

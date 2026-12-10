@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.SkuImage;
+import org.twiglau.shop.common.pojo.SkuImageExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface SkuImageMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(SkuImageExample example);
+
+    int deleteByExample(SkuImageExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(SkuImage record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(SkuImage record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<SkuImage> selectByExample(SkuImageExample example);
+
     SkuImage selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") SkuImage record, @Param("example") SkuImageExample example);
+
+    int updateByExample(@Param("record") SkuImage record, @Param("example") SkuImageExample example);
+
     int updateByPrimaryKeySelective(SkuImage record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(SkuImage record);
 }

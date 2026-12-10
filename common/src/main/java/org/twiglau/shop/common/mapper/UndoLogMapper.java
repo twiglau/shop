@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.UndoLog;
+import org.twiglau.shop.common.pojo.UndoLogExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface UndoLogMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(UndoLogExample example);
+
+    int deleteByExample(UndoLogExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(UndoLog record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(UndoLog record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<UndoLog> selectByExample(UndoLogExample example);
+
     UndoLog selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") UndoLog record, @Param("example") UndoLogExample example);
+
+    int updateByExample(@Param("record") UndoLog record, @Param("example") UndoLogExample example);
+
     int updateByPrimaryKeySelective(UndoLog record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(UndoLog record);
 }

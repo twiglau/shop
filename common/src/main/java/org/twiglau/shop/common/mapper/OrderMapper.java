@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.Order;
+import org.twiglau.shop.common.pojo.OrderExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface OrderMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(OrderExample example);
+
+    int deleteByExample(OrderExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(Order record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(Order record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<Order> selectByExample(OrderExample example);
+
     Order selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") Order record, @Param("example") OrderExample example);
+
+    int updateByExample(@Param("record") Order record, @Param("example") OrderExample example);
+
     int updateByPrimaryKeySelective(Order record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(Order record);
 }

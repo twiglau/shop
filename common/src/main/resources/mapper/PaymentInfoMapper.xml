@@ -13,14 +13,89 @@
     <result column="payment_status" jdbcType="VARCHAR" property="paymentStatus" />
     <result column="create_time" jdbcType="TIMESTAMP" property="createTime" />
     <result column="confirm_time" jdbcType="TIMESTAMP" property="confirmTime" />
-    <result column="callback_content" jdbcType="LONGVARCHAR" property="callbackContent" />
+    <result column="callback_content" jdbcType="VARCHAR" property="callbackContent" />
     <result column="callback_time" jdbcType="TIMESTAMP" property="callbackTime" />
   </resultMap>
+  <sql id="Example_Where_Clause">
+    <!--@mbg.generated-->
+    <where>
+      <foreach collection="oredCriteria" item="criteria" separator="or">
+        <if test="criteria.valid">
+          <trim prefix="(" prefixOverrides="and" suffix=")">
+            <foreach collection="criteria.criteria" item="criterion">
+              <choose>
+                <when test="criterion.noValue">
+                  and ${criterion.condition}
+                </when>
+                <when test="criterion.singleValue">
+                  and ${criterion.condition} #{criterion.value}
+                </when>
+                <when test="criterion.betweenValue">
+                  and ${criterion.condition} #{criterion.value} and #{criterion.secondValue}
+                </when>
+                <when test="criterion.listValue">
+                  and ${criterion.condition}
+                  <foreach close=")" collection="criterion.value" item="listItem" open="(" separator=",">
+                    #{listItem}
+                  </foreach>
+                </when>
+              </choose>
+            </foreach>
+          </trim>
+        </if>
+      </foreach>
+    </where>
+  </sql>
+  <sql id="Update_By_Example_Where_Clause">
+    <!--@mbg.generated-->
+    <where>
+      <foreach collection="example.oredCriteria" item="criteria" separator="or">
+        <if test="criteria.valid">
+          <trim prefix="(" prefixOverrides="and" suffix=")">
+            <foreach collection="criteria.criteria" item="criterion">
+              <choose>
+                <when test="criterion.noValue">
+                  and ${criterion.condition}
+                </when>
+                <when test="criterion.singleValue">
+                  and ${criterion.condition} #{criterion.value}
+                </when>
+                <when test="criterion.betweenValue">
+                  and ${criterion.condition} #{criterion.value} and #{criterion.secondValue}
+                </when>
+                <when test="criterion.listValue">
+                  and ${criterion.condition}
+                  <foreach close=")" collection="criterion.value" item="listItem" open="(" separator=",">
+                    #{listItem}
+                  </foreach>
+                </when>
+              </choose>
+            </foreach>
+          </trim>
+        </if>
+      </foreach>
+    </where>
+  </sql>
   <sql id="Base_Column_List">
     <!--@mbg.generated-->
     id, order_sn, order_id, alipay_trade_no, total_amount, subject, payment_status, create_time, 
     confirm_time, callback_content, callback_time
   </sql>
+  <select id="selectByExample" parameterType="org.twiglau.shop.common.pojo.PaymentInfoExample" resultMap="BaseResultMap">
+    <!--@mbg.generated-->
+    select
+    <if test="distinct">
+      distinct
+    </if>
+    <include refid="Base_Column_List" />
+    from payment_info
+    <if test="_parameter != null">
+      <include refid="Example_Where_Clause" />
+    </if>
+    <if test="orderByClause != null">
+      order by ${orderByClause}
+    </if>
+  </select>
   <select id="selectByPrimaryKey" parameterType="java.lang.Long" resultMap="BaseResultMap">
     <!--@mbg.generated-->
     select 
@@ -33,6 +108,13 @@
     delete from payment_info
     where id = #{id,jdbcType=BIGINT}
   </delete>
+  <delete id="deleteByExample" parameterType="org.twiglau.shop.common.pojo.PaymentInfoExample">
+    <!--@mbg.generated-->
+    delete from payment_info
+    <if test="_parameter != null">
+      <include refid="Example_Where_Clause" />
+    </if>
+  </delete>
   <insert id="insert" keyColumn="id" keyProperty="id" parameterType="org.twiglau.shop.common.pojo.PaymentInfo" useGeneratedKeys="true">
     <!--@mbg.generated-->
     insert into payment_info (order_sn, order_id, alipay_trade_no, 
@@ -41,7 +123,7 @@
       callback_time)
     values (#{orderSn,jdbcType=VARCHAR}, #{orderId,jdbcType=VARCHAR}, #{alipayTradeNo,jdbcType=VARCHAR}, 
       #{totalAmount,jdbcType=DECIMAL}, #{subject,jdbcType=VARCHAR}, #{paymentStatus,jdbcType=VARCHAR}, 
-      #{createTime,jdbcType=TIMESTAMP}, #{confirmTime,jdbcType=TIMESTAMP}, #{callbackContent,jdbcType=LONGVARCHAR}, 
+      #{createTime,jdbcType=TIMESTAMP}, #{confirmTime,jdbcType=TIMESTAMP}, #{callbackContent,jdbcType=VARCHAR}, 
       #{callbackTime,jdbcType=TIMESTAMP})
   </insert>
   <insert id="insertSelective" keyColumn="id" keyProperty="id" parameterType="org.twiglau.shop.common.pojo.PaymentInfo" useGeneratedKeys="true">
@@ -105,13 +187,80 @@
         #{confirmTime,jdbcType=TIMESTAMP},
       </if>
       <if test="callbackContent != null">
-        #{callbackContent,jdbcType=LONGVARCHAR},
+        #{callbackContent,jdbcType=VARCHAR},
       </if>
       <if test="callbackTime != null">
         #{callbackTime,jdbcType=TIMESTAMP},
       </if>
     </trim>
   </insert>
+  <select id="countByExample" parameterType="org.twiglau.shop.common.pojo.PaymentInfoExample" resultType="java.lang.Long">
+    <!--@mbg.generated-->
+    select count(*) from payment_info
+    <if test="_parameter != null">
+      <include refid="Example_Where_Clause" />
+    </if>
+  </select>
+  <update id="updateByExampleSelective" parameterType="map">
+    <!--@mbg.generated-->
+    update payment_info
+    <set>
+      <if test="record.id != null">
+        id = #{record.id,jdbcType=BIGINT},
+      </if>
+      <if test="record.orderSn != null">
+        order_sn = #{record.orderSn,jdbcType=VARCHAR},
+      </if>
+      <if test="record.orderId != null">
+        order_id = #{record.orderId,jdbcType=VARCHAR},
+      </if>
+      <if test="record.alipayTradeNo != null">
+        alipay_trade_no = #{record.alipayTradeNo,jdbcType=VARCHAR},
+      </if>
+      <if test="record.totalAmount != null">
+        total_amount = #{record.totalAmount,jdbcType=DECIMAL},
+      </if>
+      <if test="record.subject != null">
+        subject = #{record.subject,jdbcType=VARCHAR},
+      </if>
+      <if test="record.paymentStatus != null">
+        payment_status = #{record.paymentStatus,jdbcType=VARCHAR},
+      </if>
+      <if test="record.createTime != null">
+        create_time = #{record.createTime,jdbcType=TIMESTAMP},
+      </if>
+      <if test="record.confirmTime != null">
+        confirm_time = #{record.confirmTime,jdbcType=TIMESTAMP},
+      </if>
+      <if test="record.callbackContent != null">
+        callback_content = #{record.callbackContent,jdbcType=VARCHAR},
+      </if>
+      <if test="record.callbackTime != null">
+        callback_time = #{record.callbackTime,jdbcType=TIMESTAMP},
+      </if>
+    </set>
+    <if test="_parameter != null">
+      <include refid="Update_By_Example_Where_Clause" />
+    </if>
+  </update>
+  <update id="updateByExample" parameterType="map">
+    <!--@mbg.generated-->
+    update payment_info
+    set id = #{record.id,jdbcType=BIGINT},
+      order_sn = #{record.orderSn,jdbcType=VARCHAR},
+      order_id = #{record.orderId,jdbcType=VARCHAR},
+      alipay_trade_no = #{record.alipayTradeNo,jdbcType=VARCHAR},
+      total_amount = #{record.totalAmount,jdbcType=DECIMAL},
+      subject = #{record.subject,jdbcType=VARCHAR},
+      payment_status = #{record.paymentStatus,jdbcType=VARCHAR},
+      create_time = #{record.createTime,jdbcType=TIMESTAMP},
+      confirm_time = #{record.confirmTime,jdbcType=TIMESTAMP},
+      callback_content = #{record.callbackContent,jdbcType=VARCHAR},
+      callback_time = #{record.callbackTime,jdbcType=TIMESTAMP}
+    <if test="_parameter != null">
+      <include refid="Update_By_Example_Where_Clause" />
+    </if>
+  </update>
   <update id="updateByPrimaryKeySelective" parameterType="org.twiglau.shop.common.pojo.PaymentInfo">
     <!--@mbg.generated-->
     update payment_info
@@ -141,7 +290,7 @@
         confirm_time = #{confirmTime,jdbcType=TIMESTAMP},
       </if>
       <if test="callbackContent != null">
-        callback_content = #{callbackContent,jdbcType=LONGVARCHAR},
+        callback_content = #{callbackContent,jdbcType=VARCHAR},
       </if>
       <if test="callbackTime != null">
         callback_time = #{callbackTime,jdbcType=TIMESTAMP},
@@ -160,7 +309,7 @@
       payment_status = #{paymentStatus,jdbcType=VARCHAR},
       create_time = #{createTime,jdbcType=TIMESTAMP},
       confirm_time = #{confirmTime,jdbcType=TIMESTAMP},
-      callback_content = #{callbackContent,jdbcType=LONGVARCHAR},
+      callback_content = #{callbackContent,jdbcType=VARCHAR},
       callback_time = #{callbackTime,jdbcType=TIMESTAMP}
     where id = #{id,jdbcType=BIGINT}
   </update>

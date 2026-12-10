@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.WareOrderTaskDetail;
+import org.twiglau.shop.common.pojo.WareOrderTaskDetailExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface WareOrderTaskDetailMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(WareOrderTaskDetailExample example);
+
+    int deleteByExample(WareOrderTaskDetailExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(WareOrderTaskDetail record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(WareOrderTaskDetail record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<WareOrderTaskDetail> selectByExample(WareOrderTaskDetailExample example);
+
     WareOrderTaskDetail selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") WareOrderTaskDetail record, @Param("example") WareOrderTaskDetailExample example);
+
+    int updateByExample(@Param("record") WareOrderTaskDetail record, @Param("example") WareOrderTaskDetailExample example);
+
     int updateByPrimaryKeySelective(WareOrderTaskDetail record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(WareOrderTaskDetail record);
 }

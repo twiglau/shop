@@ -59,3 +59,33 @@ systemctl restart eureka-server
 # 6. 开机自启动
 systemctl enable eureka-server
 ```
+
+## 服务运行正常，但通过http://47.76.240.160:8000/ 访问不了，问题分析
+
+### 查看端口号是否正常
+
+```shell
+# 查看监听地址
+ss -lntp | grep 8000
+# LISTEN 0  100  *:8000  users:(("java",pid=221215,fd=23))
+# - 1. Recv-Q=0, 说明没有连接积压，Tomcat 在正常 accept,线程池也没被打满。
+# - 2. Send-Q=100, 是backlog大小，正常值。
+# - 3. *：8000 是 IPv6通配地址；Linux 默认 net.ipv6.bindv6only=0, 同一个socket同时接受 IPv4 和 IPv6 连接。监听范围没有问题。
+```
+
+### 本机防火墙检验
+
+```shell
+# 防火墙是否未关闭
+systemctl is-active firewalld
+# 如果防火墙未关闭，查看有没有 8000/tcp
+firewall-cmd --list-ports
+finewall-cmd --list-all | head -30
+
+# 1. 如果firewalld 是 active, 但 --list-ports 里没有 8000:
+firewall-cmd --add-port=8000/tcp --permanent
+firewall-cmd --reload
+
+# 2. 如果firewalld 是 inactive，查看 iptables:
+iptables -L INPUT -n --line-numbers | head -20
+```

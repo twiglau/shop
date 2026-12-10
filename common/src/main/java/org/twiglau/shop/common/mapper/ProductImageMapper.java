@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.ProductImage;
+import org.twiglau.shop.common.pojo.ProductImageExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface ProductImageMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(ProductImageExample example);
+
+    int deleteByExample(ProductImageExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(ProductImage record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(ProductImage record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<ProductImage> selectByExample(ProductImageExample example);
+
     ProductImage selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") ProductImage record, @Param("example") ProductImageExample example);
+
+    int updateByExample(@Param("record") ProductImage record, @Param("example") ProductImageExample example);
+
     int updateByPrimaryKeySelective(ProductImage record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(ProductImage record);
 }

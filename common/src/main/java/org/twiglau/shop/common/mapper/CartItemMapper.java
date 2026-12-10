@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.CartItem;
+import org.twiglau.shop.common.pojo.CartItemExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface CartItemMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(CartItemExample example);
+
+    int deleteByExample(CartItemExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(CartItem record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(CartItem record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<CartItem> selectByExample(CartItemExample example);
+
     CartItem selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") CartItem record, @Param("example") CartItemExample example);
+
+    int updateByExample(@Param("record") CartItem record, @Param("example") CartItemExample example);
+
     int updateByPrimaryKeySelective(CartItem record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(CartItem record);
 }

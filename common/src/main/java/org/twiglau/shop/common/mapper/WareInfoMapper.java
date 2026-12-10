@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.WareInfo;
+import org.twiglau.shop.common.pojo.WareInfoExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface WareInfoMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(WareInfoExample example);
+
+    int deleteByExample(WareInfoExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(WareInfo record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(WareInfo record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<WareInfo> selectByExample(WareInfoExample example);
+
     WareInfo selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") WareInfo record, @Param("example") WareInfoExample example);
+
+    int updateByExample(@Param("record") WareInfo record, @Param("example") WareInfoExample example);
+
     int updateByPrimaryKeySelective(WareInfo record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(WareInfo record);
 }

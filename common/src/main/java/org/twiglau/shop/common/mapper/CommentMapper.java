@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.Comment;
+import org.twiglau.shop.common.pojo.CommentExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface CommentMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(CommentExample example);
+
+    int deleteByExample(CommentExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(Comment record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(Comment record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<Comment> selectByExample(CommentExample example);
+
     Comment selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") Comment record, @Param("example") CommentExample example);
+
+    int updateByExample(@Param("record") Comment record, @Param("example") CommentExample example);
+
     int updateByPrimaryKeySelective(Comment record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(Comment record);
 }

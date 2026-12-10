@@ -13,17 +13,92 @@
     <result column="order_comment" jdbcType="VARCHAR" property="orderComment" />
     <result column="payment_way" jdbcType="VARCHAR" property="paymentWay" />
     <result column="task_status" jdbcType="VARCHAR" property="taskStatus" />
-    <result column="order_body" jdbcType="LONGVARCHAR" property="orderBody" />
+    <result column="order_body" jdbcType="VARCHAR" property="orderBody" />
     <result column="tracking_no" jdbcType="VARCHAR" property="trackingNo" />
     <result column="create_time" jdbcType="TIMESTAMP" property="createTime" />
     <result column="ware_id" jdbcType="BIGINT" property="wareId" />
     <result column="task_comment" jdbcType="VARCHAR" property="taskComment" />
   </resultMap>
+  <sql id="Example_Where_Clause">
+    <!--@mbg.generated-->
+    <where>
+      <foreach collection="oredCriteria" item="criteria" separator="or">
+        <if test="criteria.valid">
+          <trim prefix="(" prefixOverrides="and" suffix=")">
+            <foreach collection="criteria.criteria" item="criterion">
+              <choose>
+                <when test="criterion.noValue">
+                  and ${criterion.condition}
+                </when>
+                <when test="criterion.singleValue">
+                  and ${criterion.condition} #{criterion.value}
+                </when>
+                <when test="criterion.betweenValue">
+                  and ${criterion.condition} #{criterion.value} and #{criterion.secondValue}
+                </when>
+                <when test="criterion.listValue">
+                  and ${criterion.condition}
+                  <foreach close=")" collection="criterion.value" item="listItem" open="(" separator=",">
+                    #{listItem}
+                  </foreach>
+                </when>
+              </choose>
+            </foreach>
+          </trim>
+        </if>
+      </foreach>
+    </where>
+  </sql>
+  <sql id="Update_By_Example_Where_Clause">
+    <!--@mbg.generated-->
+    <where>
+      <foreach collection="example.oredCriteria" item="criteria" separator="or">
+        <if test="criteria.valid">
+          <trim prefix="(" prefixOverrides="and" suffix=")">
+            <foreach collection="criteria.criteria" item="criterion">
+              <choose>
+                <when test="criterion.noValue">
+                  and ${criterion.condition}
+                </when>
+                <when test="criterion.singleValue">
+                  and ${criterion.condition} #{criterion.value}
+                </when>
+                <when test="criterion.betweenValue">
+                  and ${criterion.condition} #{criterion.value} and #{criterion.secondValue}
+                </when>
+                <when test="criterion.listValue">
+                  and ${criterion.condition}
+                  <foreach close=")" collection="criterion.value" item="listItem" open="(" separator=",">
+                    #{listItem}
+                  </foreach>
+                </when>
+              </choose>
+            </foreach>
+          </trim>
+        </if>
+      </foreach>
+    </where>
+  </sql>
   <sql id="Base_Column_List">
     <!--@mbg.generated-->
     id, order_sn, order_id, consignee, consignee_tel, delivery_address, order_comment, 
     payment_way, task_status, order_body, tracking_no, create_time, ware_id, task_comment
   </sql>
+  <select id="selectByExample" parameterType="org.twiglau.shop.common.pojo.WareOrderTaskExample" resultMap="BaseResultMap">
+    <!--@mbg.generated-->
+    select
+    <if test="distinct">
+      distinct
+    </if>
+    <include refid="Base_Column_List" />
+    from ware_order_task
+    <if test="_parameter != null">
+      <include refid="Example_Where_Clause" />
+    </if>
+    <if test="orderByClause != null">
+      order by ${orderByClause}
+    </if>
+  </select>
   <select id="selectByPrimaryKey" parameterType="java.lang.Long" resultMap="BaseResultMap">
     <!--@mbg.generated-->
     select 
@@ -36,6 +111,13 @@
     delete from ware_order_task
     where id = #{id,jdbcType=BIGINT}
   </delete>
+  <delete id="deleteByExample" parameterType="org.twiglau.shop.common.pojo.WareOrderTaskExample">
+    <!--@mbg.generated-->
+    delete from ware_order_task
+    <if test="_parameter != null">
+      <include refid="Example_Where_Clause" />
+    </if>
+  </delete>
   <insert id="insert" keyColumn="id" keyProperty="id" parameterType="org.twiglau.shop.common.pojo.WareOrderTask" useGeneratedKeys="true">
     <!--@mbg.generated-->
     insert into ware_order_task (order_sn, order_id, consignee, 
@@ -45,7 +127,7 @@
       task_comment)
     values (#{orderSn,jdbcType=VARCHAR}, #{orderId,jdbcType=BIGINT}, #{consignee,jdbcType=VARCHAR}, 
       #{consigneeTel,jdbcType=VARCHAR}, #{deliveryAddress,jdbcType=VARCHAR}, #{orderComment,jdbcType=VARCHAR}, 
-      #{paymentWay,jdbcType=VARCHAR}, #{taskStatus,jdbcType=VARCHAR}, #{orderBody,jdbcType=LONGVARCHAR}, 
+      #{paymentWay,jdbcType=VARCHAR}, #{taskStatus,jdbcType=VARCHAR}, #{orderBody,jdbcType=VARCHAR}, 
       #{trackingNo,jdbcType=VARCHAR}, #{createTime,jdbcType=TIMESTAMP}, #{wareId,jdbcType=BIGINT}, 
       #{taskComment,jdbcType=VARCHAR})
   </insert>
@@ -119,7 +201,7 @@
         #{taskStatus,jdbcType=VARCHAR},
       </if>
       <if test="orderBody != null">
-        #{orderBody,jdbcType=LONGVARCHAR},
+        #{orderBody,jdbcType=VARCHAR},
       </if>
       <if test="trackingNo != null">
         #{trackingNo,jdbcType=VARCHAR},
@@ -135,6 +217,85 @@
       </if>
     </trim>
   </insert>
+  <select id="countByExample" parameterType="org.twiglau.shop.common.pojo.WareOrderTaskExample" resultType="java.lang.Long">
+    <!--@mbg.generated-->
+    select count(*) from ware_order_task
+    <if test="_parameter != null">
+      <include refid="Example_Where_Clause" />
+    </if>
+  </select>
+  <update id="updateByExampleSelective" parameterType="map">
+    <!--@mbg.generated-->
+    update ware_order_task
+    <set>
+      <if test="record.id != null">
+        id = #{record.id,jdbcType=BIGINT},
+      </if>
+      <if test="record.orderSn != null">
+        order_sn = #{record.orderSn,jdbcType=VARCHAR},
+      </if>
+      <if test="record.orderId != null">
+        order_id = #{record.orderId,jdbcType=BIGINT},
+      </if>
+      <if test="record.consignee != null">
+        consignee = #{record.consignee,jdbcType=VARCHAR},
+      </if>
+      <if test="record.consigneeTel != null">
+        consignee_tel = #{record.consigneeTel,jdbcType=VARCHAR},
+      </if>
+      <if test="record.deliveryAddress != null">
+        delivery_address = #{record.deliveryAddress,jdbcType=VARCHAR},
+      </if>
+      <if test="record.orderComment != null">
+        order_comment = #{record.orderComment,jdbcType=VARCHAR},
+      </if>
+      <if test="record.paymentWay != null">
+        payment_way = #{record.paymentWay,jdbcType=VARCHAR},
+      </if>
+      <if test="record.taskStatus != null">
+        task_status = #{record.taskStatus,jdbcType=VARCHAR},
+      </if>
+      <if test="record.orderBody != null">
+        order_body = #{record.orderBody,jdbcType=VARCHAR},
+      </if>
+      <if test="record.trackingNo != null">
+        tracking_no = #{record.trackingNo,jdbcType=VARCHAR},
+      </if>
+      <if test="record.createTime != null">
+        create_time = #{record.createTime,jdbcType=TIMESTAMP},
+      </if>
+      <if test="record.wareId != null">
+        ware_id = #{record.wareId,jdbcType=BIGINT},
+      </if>
+      <if test="record.taskComment != null">
+        task_comment = #{record.taskComment,jdbcType=VARCHAR},
+      </if>
+    </set>
+    <if test="_parameter != null">
+      <include refid="Update_By_Example_Where_Clause" />
+    </if>
+  </update>
+  <update id="updateByExample" parameterType="map">
+    <!--@mbg.generated-->
+    update ware_order_task
+    set id = #{record.id,jdbcType=BIGINT},
+      order_sn = #{record.orderSn,jdbcType=VARCHAR},
+      order_id = #{record.orderId,jdbcType=BIGINT},
+      consignee = #{record.consignee,jdbcType=VARCHAR},
+      consignee_tel = #{record.consigneeTel,jdbcType=VARCHAR},
+      delivery_address = #{record.deliveryAddress,jdbcType=VARCHAR},
+      order_comment = #{record.orderComment,jdbcType=VARCHAR},
+      payment_way = #{record.paymentWay,jdbcType=VARCHAR},
+      task_status = #{record.taskStatus,jdbcType=VARCHAR},
+      order_body = #{record.orderBody,jdbcType=VARCHAR},
+      tracking_no = #{record.trackingNo,jdbcType=VARCHAR},
+      create_time = #{record.createTime,jdbcType=TIMESTAMP},
+      ware_id = #{record.wareId,jdbcType=BIGINT},
+      task_comment = #{record.taskComment,jdbcType=VARCHAR}
+    <if test="_parameter != null">
+      <include refid="Update_By_Example_Where_Clause" />
+    </if>
+  </update>
   <update id="updateByPrimaryKeySelective" parameterType="org.twiglau.shop.common.pojo.WareOrderTask">
     <!--@mbg.generated-->
     update ware_order_task
@@ -164,7 +325,7 @@
         task_status = #{taskStatus,jdbcType=VARCHAR},
       </if>
       <if test="orderBody != null">
-        order_body = #{orderBody,jdbcType=LONGVARCHAR},
+        order_body = #{orderBody,jdbcType=VARCHAR},
       </if>
       <if test="trackingNo != null">
         tracking_no = #{trackingNo,jdbcType=VARCHAR},
@@ -192,7 +353,7 @@
       order_comment = #{orderComment,jdbcType=VARCHAR},
       payment_way = #{paymentWay,jdbcType=VARCHAR},
       task_status = #{taskStatus,jdbcType=VARCHAR},
-      order_body = #{orderBody,jdbcType=LONGVARCHAR},
+      order_body = #{orderBody,jdbcType=VARCHAR},
       tracking_no = #{trackingNo,jdbcType=VARCHAR},
       create_time = #{createTime,jdbcType=TIMESTAMP},
       ware_id = #{wareId,jdbcType=BIGINT},

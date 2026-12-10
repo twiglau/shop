@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.MemberLevel;
+import org.twiglau.shop.common.pojo.MemberLevelExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface MemberLevelMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(MemberLevelExample example);
+
+    int deleteByExample(MemberLevelExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(MemberLevel record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(MemberLevel record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<MemberLevel> selectByExample(MemberLevelExample example);
+
     MemberLevel selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") MemberLevel record, @Param("example") MemberLevelExample example);
+
+    int updateByExample(@Param("record") MemberLevel record, @Param("example") MemberLevelExample example);
+
     int updateByPrimaryKeySelective(MemberLevel record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(MemberLevel record);
 }

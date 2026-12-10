@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.ProductSaleAttrValue;
+import org.twiglau.shop.common.pojo.ProductSaleAttrValueExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface ProductSaleAttrValueMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(ProductSaleAttrValueExample example);
+
+    int deleteByExample(ProductSaleAttrValueExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(ProductSaleAttrValue record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(ProductSaleAttrValue record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<ProductSaleAttrValue> selectByExample(ProductSaleAttrValueExample example);
+
     ProductSaleAttrValue selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") ProductSaleAttrValue record, @Param("example") ProductSaleAttrValueExample example);
+
+    int updateByExample(@Param("record") ProductSaleAttrValue record, @Param("example") ProductSaleAttrValueExample example);
+
     int updateByPrimaryKeySelective(ProductSaleAttrValue record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(ProductSaleAttrValue record);
 }

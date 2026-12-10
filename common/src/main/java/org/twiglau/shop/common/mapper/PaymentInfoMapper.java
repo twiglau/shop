@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.PaymentInfo;
+import org.twiglau.shop.common.pojo.PaymentInfoExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface PaymentInfoMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(PaymentInfoExample example);
+
+    int deleteByExample(PaymentInfoExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(PaymentInfo record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(PaymentInfo record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<PaymentInfo> selectByExample(PaymentInfoExample example);
+
     PaymentInfo selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") PaymentInfo record, @Param("example") PaymentInfoExample example);
+
+    int updateByExample(@Param("record") PaymentInfo record, @Param("example") PaymentInfoExample example);
+
     int updateByPrimaryKeySelective(PaymentInfo record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(PaymentInfo record);
 }

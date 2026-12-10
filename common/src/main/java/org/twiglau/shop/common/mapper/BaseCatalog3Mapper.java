@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.BaseCatalog3;
+import org.twiglau.shop.common.pojo.BaseCatalog3Example;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface BaseCatalog3Mapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(BaseCatalog3Example example);
+
+    int deleteByExample(BaseCatalog3Example example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(BaseCatalog3 record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(BaseCatalog3 record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<BaseCatalog3> selectByExample(BaseCatalog3Example example);
+
     BaseCatalog3 selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") BaseCatalog3 record, @Param("example") BaseCatalog3Example example);
+
+    int updateByExample(@Param("record") BaseCatalog3 record, @Param("example") BaseCatalog3Example example);
+
     int updateByPrimaryKeySelective(BaseCatalog3 record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(BaseCatalog3 record);
 }

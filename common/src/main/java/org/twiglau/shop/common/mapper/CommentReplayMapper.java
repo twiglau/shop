@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.CommentReplay;
+import org.twiglau.shop.common.pojo.CommentReplayExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface CommentReplayMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(CommentReplayExample example);
+
+    int deleteByExample(CommentReplayExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(CommentReplay record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(CommentReplay record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<CommentReplay> selectByExample(CommentReplayExample example);
+
     CommentReplay selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") CommentReplay record, @Param("example") CommentReplayExample example);
+
+    int updateByExample(@Param("record") CommentReplay record, @Param("example") CommentReplayExample example);
+
     int updateByPrimaryKeySelective(CommentReplay record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(CommentReplay record);
 }

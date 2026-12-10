@@ -1,45 +1,30 @@
 package org.twiglau.shop.common.mapper;
 
-import org.apache.ibatis.annotations.Param;
 import org.twiglau.shop.common.pojo.CompanyAddress;
+import org.twiglau.shop.common.pojo.CompanyAddressExample;
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+
 public interface CompanyAddressMapper {
-    /**
-     * delete by primary key
-     * @param id primaryKey
-     * @return deleteCount
-     */
+    long countByExample(CompanyAddressExample example);
+
+    int deleteByExample(CompanyAddressExample example);
+
     int deleteByPrimaryKey(Long id);
 
-    /**
-     * insert record to table
-     * @param record the record
-     * @return insert count
-     */
     int insert(CompanyAddress record);
 
-    /**
-     * insert record to table selective
-     * @param record the record
-     * @return insert count
-     */
     int insertSelective(CompanyAddress record);
-    /**
-     * select by primary key
-     * @param id primary key
-     * @return object by primary key
-     */
+
+    List<CompanyAddress> selectByExample(CompanyAddressExample example);
+
     CompanyAddress selectByPrimaryKey(Long id);
-    /**
-     * update record selective
-     * @param record the updated record
-     * @return update count
-     */
+
+    int updateByExampleSelective(@Param("record") CompanyAddress record, @Param("example") CompanyAddressExample example);
+
+    int updateByExample(@Param("record") CompanyAddress record, @Param("example") CompanyAddressExample example);
+
     int updateByPrimaryKeySelective(CompanyAddress record);
 
-    /**
-     * update record
-     * @param record the updated record
-     * @return update count
-     */
     int updateByPrimaryKey(CompanyAddress record);
 }
