@@ -45,6 +45,8 @@
         <module>common</module>
         <module>eureka-server</module>
         <module>shop-user-provider</module>
+        <module>shop-user-consumer</module>
+        <module>shop-product-provider</module>
     </modules>
 
     <dependencyManagement>

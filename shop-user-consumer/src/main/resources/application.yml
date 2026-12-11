@@ -1,0 +1,22 @@
+server:
+  port: 9001
+
+spring:
+  application:
+    name: shop-user-consumer
+
+# 注册到 eureka，并从注册表按服务名发现 shop-user-provider
+eureka:
+  client:
+    service-url:
+      defaultZone: http://127.0.0.1:8000/eureka/
+  instance:
+    prefer-ip-address: true
+
+# 调用远程接口的超时时间（默认 1s，首次调用含类加载容易超时）
+feign:
+  client:
+    config:
+      default:
+        connect-timeout: 5000
+        read-timeout: 5000

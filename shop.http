@@ -1,0 +1,5 @@
+GET http://127.0.0.1:9000/shop/member/3
+
+###
+
+GET http://127.0.0.1:9001/shop/member/1

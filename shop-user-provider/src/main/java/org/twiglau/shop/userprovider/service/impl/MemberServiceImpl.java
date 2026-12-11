@@ -2,7 +2,6 @@ package org.twiglau.shop.userprovider.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 import org.twiglau.shop.common.mapper.MemberMapper;
 import org.twiglau.shop.common.mapper.MemberReceiveAddressMapper;
 import org.twiglau.shop.common.pojo.Member;
@@ -18,7 +17,9 @@ import java.util.List;
 public class MemberServiceImpl implements IMemberService {
 
     private final MemberMapper memberMapper;
+
     private final MemberReceiveAddressMapper memberReceiveAddressMapper;
+
     @Override
     public Member findById(Long id) {
         return memberMapper.selectByPrimaryKey(id);
@@ -31,7 +32,6 @@ public class MemberServiceImpl implements IMemberService {
 
     @Override
     public List<Member> findByUsername(String username) {
-
         MemberExample example = new MemberExample();
         example.createCriteria().andUsernameLike("%" + username + "%");
         return memberMapper.selectByExample(example);
@@ -39,18 +39,19 @@ public class MemberServiceImpl implements IMemberService {
 
     @Override
     public Member findByUsernameAndPwd(Member member) {
-        MemberExample memberExample = new MemberExample();
-        memberExample.createCriteria().andUsernameEqualTo(member.getUsername()).andPasswordEqualTo(member.getPassword());
-        List<Member> members = memberMapper.selectByExample(memberExample);
-        return CollectionUtils.isEmpty(members) ? null : members.get(0);
+        MemberExample example = new MemberExample();
+        example.createCriteria()
+                .andUsernameEqualTo(member.getUsername())
+                .andPasswordEqualTo(member.getPassword());
+        List<Member> members = memberMapper.selectByExample(example);
+        return members.isEmpty() ? null : members.get(0);
     }
 
     @Override
     public List<MemberReceiveAddress> getReceiveAddressByMemberId(Long memberId) {
-        MemberReceiveAddressExample memberReceiveAddressExample = new MemberReceiveAddressExample();
-        memberReceiveAddressExample.createCriteria().andMemberIdEqualTo(memberId);
-
-        return memberReceiveAddressMapper.selectByExample(memberReceiveAddressExample);
+        MemberReceiveAddressExample example = new MemberReceiveAddressExample();
+        example.createCriteria().andMemberIdEqualTo(memberId);
+        return memberReceiveAddressMapper.selectByExample(example);
     }
 
     @Override

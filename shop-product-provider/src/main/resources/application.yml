@@ -1,0 +1,38 @@
+# 应用名称
+server:
+  port: 9002
+
+spring:
+  application:
+    name: shop-product-provider
+
+  # 配置 mysql
+  datasource:
+    druid:
+      username: root
+      password: Lzy1990052812@
+      url: jdbc:mysql://127.0.0.1:3306/shop?useUnicode=true&characterEncoding=utf-8&useSSL=false
+      driver-class-name: com.mysql.cj.jdbc.Driver
+
+# 配置 mybatis
+mybatis:
+  # 别名包：与 common 模块实际包名一致（原教程为 com.bigdata.pojo）
+  type-aliases-package: org.twiglau.shop.common.pojo
+  # mapper XML 在 common 的 jar 内，跨 jar 扫描必须用 classpath*:
+  mapper-locations: classpath*:mapper/*.xml
+
+# 打印 sql 语句
+logging:
+  level:
+    org.twiglau.shop.common.mapper: debug
+
+# 注册到 eureka
+eureka:
+  client:
+    service-url:
+      defaultZone: http://127.0.0.1:8000/eureka/
+  instance:
+    # 本地联调：注册回环地址，避免 consumer 的 Feign 调用走系统代理导致 Read timed out
+    # 部署到云服务器时必须改回 prefer-ip-address: true，hostname 填各自的内网 IP
+    prefer-ip-address: false
+    hostname: 127.0.0.1
