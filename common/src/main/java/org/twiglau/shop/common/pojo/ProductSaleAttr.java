@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * ProductSaleAttr
@@ -34,6 +35,11 @@ public class ProductSaleAttr implements Serializable {
      * 销售属性名称(冗余)
      */
     private String saleAttrName;
+
+    /**
+     * 销售属性值列表（自定义 mapper 一对多映射用）
+     */
+    private List<ProductSaleAttrValue> productSaleAttrValueList;
 
     public Long getId() {
         return id;

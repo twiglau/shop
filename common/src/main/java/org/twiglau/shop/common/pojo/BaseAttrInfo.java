@@ -1,6 +1,8 @@
 package org.twiglau.shop.common.pojo;
 
 import java.io.Serializable;
+import java.util.List;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -30,4 +32,9 @@ public class BaseAttrInfo implements Serializable {
      * 启用：1 停用：0
      */
     private String isEnabled;
+
+    /**
+     * 属性值列表（自定义 mapper 一对多映射用）
+     */
+    private List<BaseAttrValue> attrValueList;
 }

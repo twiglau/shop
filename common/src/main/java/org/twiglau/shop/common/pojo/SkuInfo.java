@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * SkuInfo
@@ -54,6 +55,21 @@ public class SkuInfo implements Serializable {
      * 默认显示图片(冗余)
      */
     private String skuDefaultImg;
+
+    /**
+     * 图片列表
+     */
+    private List<SkuImage> skuImageList;
+
+    /**
+     * 基本属性值列表
+     */
+    private List<SkuAttrValue> skuAttrValueList;
+
+    /**
+     * 销售属性值列表（自定义 mapper 一对多映射用）
+     */
+    private List<SkuSaleAttrValue> skuSaleAttrValueList;
 
     public Long getId() {
         return id;

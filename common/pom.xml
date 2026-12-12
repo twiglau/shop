@@ -62,6 +62,18 @@
             <artifactId>jackson-annotations</artifactId>
         </dependency>
 
+        <!-- Redis：RedisTemplate / 连接工厂（版本由 Spring Boot BOM 管理，默认 Lettuce 客户端） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
+        <!-- Redis 值用 JSON 序列化，需要 databind -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+
         <!-- SearchSkuInfo 的 @Document / @Field 注解所需（版本由 spring-data-bom 管理） -->
         <dependency>
             <groupId>org.springframework.data</groupId>

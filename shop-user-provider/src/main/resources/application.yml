@@ -14,12 +14,14 @@ spring:
       url: jdbc:mysql://127.0.0.1:3306/shop?useUnicode=true&characterEncoding=utf-8&useSSL=false
       driver-class-name: com.mysql.cj.jdbc.Driver
 
+
 # 配置 mybatis
 mybatis:
   # 别名包：与 common 模块实际包名一致（原教程为 com.bigdata.pojo）
   type-aliases-package: org.twiglau.shop.common.pojo
   # mapper XML 在 common 的 jar 内，跨 jar 扫描必须用 classpath*:
-  mapper-locations: classpath*:mapper/*.xml
+  # ** 需要保留，否则扫不到 mapper/custom/ 子目录下的自定义 mapper
+  mapper-locations: classpath*:mapper/**/*.xml
 
 # 打印 sql 语句
 logging:
