@@ -14,7 +14,8 @@ import java.util.List;
 @RequestMapping("/shop/product")
 @RequiredArgsConstructor
 public class SPUController {
-    private ISPUService spuService;
+    // 必须加 final，否则 @RequiredArgsConstructor 不会把它纳入构造器，运行时为 null
+    private final ISPUService spuService;
 
     @GetMapping("/productInfoList")
     public List<ProductInfo> productInfoList(@RequestParam Integer catalog3Id) {

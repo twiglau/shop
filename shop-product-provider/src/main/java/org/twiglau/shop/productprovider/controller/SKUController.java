@@ -2,6 +2,7 @@ package org.twiglau.shop.productprovider.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import org.twiglau.shop.common.exception.LockStockException;
 import org.twiglau.shop.common.pojo.Order;
 import org.twiglau.shop.common.pojo.SkuInfo;
 import org.twiglau.shop.common.service.ISKUService;
@@ -48,19 +49,32 @@ public class SKUController {
         return skuService.selectSkuIdByValueIds(spuId, saleAttrValueIds);
     }
 
+    /**
+     * 根据 skuId 查询价格
+     */
     @GetMapping("/findPriceBySkuId")
-    public BigDecimal findPriceBySkuId(Long skuId) {
-
+    public BigDecimal findPriceBySkuId(@RequestParam("skuId") Long skuId) {
         return skuService.findPriceBySkuId(skuId);
     }
 
+    /**
+     * 批量查询每个 sku 是否有可用库存，入参为 skuId 列表
+     */
     @PostMapping("/getSkuStock")
-    public Map<Long, Boolean> getSkuStock(@RequestBody List<Long> skuIds){
+    public Map<Long, Boolean> getSkuStock(@RequestBody List<Long> skuIds) {
         return skuService.getSkuStock(skuIds);
     }
 
+    /**
+     * 下单时锁定库存，任一 sku 库存不足返回失败信息
+     */
     @PostMapping("/orderLockStock")
     public ResponseData<Order> orderLockStock(@RequestBody List<OrderItem> orderItemList) {
-        return null;
+        try {
+            skuService.orderLockStock(orderItemList);
+            return new ResponseData<>(null, 200, "库存锁定成功");
+        } catch (LockStockException e) {
+            return new ResponseData<>(null, 500, e.getMessage());
+        }
     }
 }
