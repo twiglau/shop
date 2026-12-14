@@ -38,11 +38,13 @@ public interface ISKUService {
     List<SkuInfo> findAll(Long catalog3Id);
 
     /**
-     * 根据saleValueIds查询SkuId
-     * @param saleAttrValueIds
-     * @return
+     * 根据销售属性值组合反查 skuId
+     *
+     * @param spuId            商品 id，传了可以只在该商品的 sku 范围内匹配；可为 null
+     * @param saleAttrValueIds 用户选择的销售属性值 id 集合，顺序不限（内部会去重并按升序拼接）
+     * @return 匹配的 skuId，没有匹配返回 null
      */
-    String selectSkuIdByValueIds(String saleAttrValueIds);
+    String selectSkuIdByValueIds(Long spuId, List<Long> saleAttrValueIds);
 
     /***
      * 根据skuId查询价格

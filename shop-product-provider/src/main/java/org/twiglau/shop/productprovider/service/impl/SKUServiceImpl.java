@@ -8,14 +8,18 @@ import org.twiglau.shop.common.mapper.SkuAttrValueMapper;
 import org.twiglau.shop.common.mapper.SkuImageMapper;
 import org.twiglau.shop.common.mapper.SkuInfoMapper;
 import org.twiglau.shop.common.mapper.SkuSaleAttrValueMapper;
+import org.twiglau.shop.common.mapper.custom.SkuInfoCustomMapper;
+import org.twiglau.shop.common.mapper.custom.WareSkuCustomMapper;
 import org.twiglau.shop.common.pojo.*;
 import org.twiglau.shop.common.service.ISKUService;
 import org.twiglau.shop.common.vo.OrderItem;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -26,6 +30,8 @@ public class SKUServiceImpl implements ISKUService {
     private final SkuImageMapper skuImageMapper;
     private final SkuAttrValueMapper skuAttrValueMapper;
     private final SkuSaleAttrValueMapper skuSaleAttrValueMapper;
+    private final SkuInfoCustomMapper skuInfoCustomMapper;
+    private final WareSkuCustomMapper wareSkuCustomMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -106,18 +112,58 @@ public class SKUServiceImpl implements ISKUService {
     }
 
     @Override
-    public String selectSkuIdByValueIds(String saleAttrValueIds) {
-        return "";
+    public String selectSkuIdByValueIds(Long spuId, List<Long> saleAttrValueIds) {
+        if (saleAttrValueIds == null || saleAttrValueIds.isEmpty()) {
+            return null;
+        }
+
+        // 去重 + 升序，保证与 SQL 中 GROUP_CONCAT(... ORDER BY ...) 的拼接结果一致
+        String valueKey = saleAttrValueIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .map(String::valueOf)
+                .collect(Collectors.joining("#"));
+
+        if (valueKey.isEmpty()) {
+            return null;
+        }
+        return skuInfoCustomMapper.selectBySaleAttrValueIds(spuId, valueKey);
     }
 
     @Override
     public BigDecimal findPriceBySkuId(Long skuId) {
-        return null;
+        SkuInfo skuInfo = skuInfoMapper.selectByPrimaryKey(skuId);
+        if (skuInfo == null || skuInfo.getPrice() == null) {
+            return null;
+        }
+        // BigDecimal.valueOf(double) 走 Double.toString，避免 new BigDecimal(double) 的二进制精度误差
+        return BigDecimal.valueOf(skuInfo.getPrice());
     }
 
     @Override
     public Map<Long, Boolean> getSkuStock(List<Long> skuIds) {
-        return Collections.emptyMap();
+        Map<Long, Boolean> stockMap = new HashMap<>();
+        if (skuIds == null || skuIds.isEmpty()) {
+            return stockMap;
+        }
+
+        // 默认全部无货，保证每个入参 skuId 都有返回值，调用方取 map.get 不会拿到 null
+        skuIds.forEach(skuId -> stockMap.put(skuId, false));
+
+        // 一条 SQL 聚合出每个 sku 的可用库存（多仓库自动累加），没有记录的 sku 不会返回
+        List<Map<String, Object>> stockRows = wareSkuCustomMapper.getSkuStockBatch(skuIds);
+        for (Map<String, Object> row : stockRows) {
+            Object skuIdValue = row.get("skuId");
+            Object availableValue = row.get("available");
+            if (skuIdValue == null || availableValue == null) {
+                continue;
+            }
+            Long skuId = ((Number) skuIdValue).longValue();
+            stockMap.put(skuId, ((Number) availableValue).doubleValue() > 0);
+        }
+
+        return stockMap;
     }
 
     @Override

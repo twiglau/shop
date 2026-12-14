@@ -7,6 +7,16 @@
         where sku_id = #{skuid}
     </select>
 
+    <!-- 批量查询多个 sku 的可用库存（总库存 - 已锁定），多仓库自动累加 -->
+    <select id="getSkuStockBatch" resultType="map">
+        select sku_id as skuId,
+               sum(ifnull(stock, 0) - ifnull(stock_locked, 0)) as available
+        from ware_sku
+        where sku_id in
+        <foreach collection="skuIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        group by sku_id
+    </select>
+
     <update id="releaseStock">
         UPDATE ware_sku
         SET stock_locked=stock_locked - #{num}

@@ -1,0 +1,66 @@
+package org.twiglau.shop.productprovider.controller;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+import org.twiglau.shop.common.pojo.Order;
+import org.twiglau.shop.common.pojo.SkuInfo;
+import org.twiglau.shop.common.service.ISKUService;
+import org.twiglau.shop.common.vo.OrderItem;
+import org.twiglau.shop.common.vo.ResponseData;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/shop/product")
+@RequiredArgsConstructor
+public class SKUController {
+    private final ISKUService skuService;
+
+    @PostMapping("/saveSkuInfo")
+    public void saveSkuInfo(@RequestBody SkuInfo skuInfo) {
+        skuService.saveSkuInfo(skuInfo);
+    }
+
+    @GetMapping("/{skuInfoId}")
+    public SkuInfo findSkuInfo(@PathVariable("skuInfoId") Integer skuInfoId) {
+        return skuService.findBySkuInfoId(skuInfoId);
+    }
+
+    @GetMapping("/findSkuSaleAttrValuesBySpuId")
+    public Map<String, Long> findSkuSaleAttrValuesBySpuId(@RequestParam Long spuId) {
+        return skuService.findSkuSaleAttrValuesBySpuId(spuId);
+    }
+
+    @GetMapping("/findAll")
+    public List<SkuInfo> findAll(@RequestParam Long catalog3Id) {
+        return skuService.findAll(catalog3Id);
+    }
+
+    /**
+     * 按销售属性值组合反查 skuId，例如 ?spuId=6&saleAttrValueIds=13,12
+     * 属性值顺序不限，服务内部会排序；spuId 可选，传了能缩小查询范围
+     */
+    @PostMapping("/getSkuIdByValueIds")
+    public String getSkuIdByValueIds(@RequestParam(required = false) Long spuId,
+                                     @RequestParam List<Long> saleAttrValueIds) {
+        return skuService.selectSkuIdByValueIds(spuId, saleAttrValueIds);
+    }
+
+    @GetMapping("/findPriceBySkuId")
+    public BigDecimal findPriceBySkuId(Long skuId) {
+
+        return skuService.findPriceBySkuId(skuId);
+    }
+
+    @PostMapping("/getSkuStock")
+    public Map<Long, Boolean> getSkuStock(@RequestBody List<Long> skuIds){
+        return skuService.getSkuStock(skuIds);
+    }
+
+    @PostMapping("/orderLockStock")
+    public ResponseData<Order> orderLockStock(@RequestBody List<OrderItem> orderItemList) {
+        return null;
+    }
+}

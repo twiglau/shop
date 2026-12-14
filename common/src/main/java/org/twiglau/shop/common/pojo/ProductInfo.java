@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * ProductInfo
@@ -38,43 +39,22 @@ public class ProductInfo implements Serializable {
      */
     private Long tmId;
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    /**
+     * 接收页面提交的图片(新增)
+     */
+    @JsonProperty("spuImageList")
+    List<ProductImage> productImageList;
 
-    public String getProductName() {
-        return productName;
-    }
+    /**
+     * 存储SPU对应的销售属性(新增)
+     */
+    @JsonProperty("spuSaleAttrList")
+    List<ProductSaleAttr> productSaleAttrList;
 
-    public void setProductName(String productName) {
-        this.productName = productName;
-    }
+    /**
+     * 品牌(新增)
+     */
+    private Brand brand;
 
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    public Long getCatalog3Id() {
-        return catalog3Id;
-    }
-
-    public void setCatalog3Id(Long catalog3Id) {
-        this.catalog3Id = catalog3Id;
-    }
-
-    public Long getTmId() {
-        return tmId;
-    }
-
-    public void setTmId(Long tmId) {
-        this.tmId = tmId;
-    }
 }
