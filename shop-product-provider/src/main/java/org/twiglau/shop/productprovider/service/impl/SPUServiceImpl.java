@@ -1,6 +1,7 @@
 package org.twiglau.shop.productprovider.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.twiglau.shop.common.mapper.*;
@@ -24,8 +25,15 @@ public class SPUServiceImpl implements ISPUService {
     private final SkuInfoMapper skuInfoMapper;
     private final BrandMapper brandMapper;
 
+    /** 图片服务器前缀，为空时不拼接（便于前端直接回传完整 URL） */
+    @Value("${shop.image.url-prefix:}")
+    private String imageUrlPrefix;
+
     @Override
     public List<ProductInfo> findAll(Integer catalog3Id) {
+        if (catalog3Id == null) {
+            return Collections.emptyList();
+        }
         ProductInfoExample infoExample = new ProductInfoExample();
         infoExample.createCriteria().andCatalog3IdEqualTo(catalog3Id.longValue());
 
@@ -54,7 +62,19 @@ public class SPUServiceImpl implements ISPUService {
                     continue;
                 }
                 image.setProductId(spuId);
-                image.setImgUrl("http://175.178.16.179:8888/" + image.getImgUrl());
+                // 只有相对路径才拼图片服务器前缀；已是绝对 URL 或已带前缀的不再重复拼接
+                String imgUrl = image.getImgUrl();
+                if (imgUrl != null && !imgUrl.isEmpty()
+                        && !imgUrl.startsWith("http://") && !imgUrl.startsWith("https://")
+                        && !imgUrl.startsWith("//")) {
+                    String prefix = imageUrlPrefix == null ? "" : imageUrlPrefix.trim();
+                    if (!prefix.isEmpty() && !imgUrl.startsWith(prefix)) {
+                        if (!prefix.endsWith("/")) {
+                            prefix = prefix + "/";
+                        }
+                        image.setImgUrl(prefix + imgUrl);
+                    }
+                }
 
                 if (image.getId() == null) {
                     productImageMapper.insertSelective(image);
@@ -103,6 +123,9 @@ public class SPUServiceImpl implements ISPUService {
 
     @Override
     public List<ProductImage> findImagesByPid(Integer spuId) {
+        if (spuId == null) {
+            return Collections.emptyList();
+        }
         ProductImageExample example = new ProductImageExample();
         example.createCriteria().andProductIdEqualTo(spuId.longValue());
 
@@ -133,13 +156,25 @@ public class SPUServiceImpl implements ISPUService {
 
     @Override
     public List<ProductSaleAttr> findSPUSaleAttrAndCheck(Integer spuId, Integer skuId) {
+        if (spuId == null || skuId == null) {
+            return Collections.emptyList();
+        }
         return productSaleAttrCustomMapper.selectSPUSaleAttrAndCheck(spuId, skuId);
     }
 
     @Override
     public ProductInfo findSPUBySkuId(Long skuId) {
+        if (skuId == null) {
+            return null;
+        }
         SkuInfo skuInfo = skuInfoMapper.selectByPrimaryKey(skuId);
+        if (skuInfo == null || skuInfo.getProductId() == null) {
+            return null;
+        }
         ProductInfo productInfo = productInfoMapper.selectByPrimaryKey(skuInfo.getProductId());
+        if (productInfo == null) {
+            return null;
+        }
         if (productInfo.getTmId() != null) {
             Brand brand = brandMapper.selectByPrimaryKey(productInfo.getTmId());
             productInfo.setBrand(brand);

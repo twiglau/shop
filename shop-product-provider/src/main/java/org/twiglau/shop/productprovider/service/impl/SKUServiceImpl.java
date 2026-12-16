@@ -46,17 +46,30 @@ public class SKUServiceImpl implements ISKUService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void saveSkuInfo(SkuInfo skuInfo) {
-        // 1. sku 基本信息
-        skuInfoMapper.insertSelective(skuInfo);
+        if (skuInfo == null) {
+            return;
+        }
+        // 1. sku 基本信息：有 id 走更新，无 id 走新增（与 SPU 保存保持一致）
+        if (skuInfo.getId() == null) {
+            skuInfoMapper.insertSelective(skuInfo);
+        } else {
+            skuInfoMapper.updateByPrimaryKeySelective(skuInfo);
+        }
         Long skuId = skuInfo.getId();
 
-        // 2. sku 图片
+        // 2. sku 图片：有 id 走更新，无 id 走新增，并统一挂到当前 sku 下
         List<SkuImage> imageList = skuInfo.getSkuImageList();
         if (imageList != null) {
             for (SkuImage skuImage : imageList) {
-                skuImage.setId(null);
+                if (skuImage == null) {
+                    continue;
+                }
                 skuImage.setSkuId(skuId);
-                skuImageMapper.insertSelective(skuImage);
+                if (skuImage.getId() == null) {
+                    skuImageMapper.insertSelective(skuImage);
+                } else {
+                    skuImageMapper.updateByPrimaryKeySelective(skuImage);
+                }
             }
         }
 
@@ -64,9 +77,15 @@ public class SKUServiceImpl implements ISKUService {
         List<SkuAttrValue> attrValueList = skuInfo.getSkuAttrValueList();
         if (attrValueList != null) {
             for (SkuAttrValue skuAttrValue : attrValueList) {
-                skuAttrValue.setId(null);
+                if (skuAttrValue == null) {
+                    continue;
+                }
                 skuAttrValue.setSkuId(skuId);
-                skuAttrValueMapper.insertSelective(skuAttrValue);
+                if (skuAttrValue.getId() == null) {
+                    skuAttrValueMapper.insertSelective(skuAttrValue);
+                } else {
+                    skuAttrValueMapper.updateByPrimaryKeySelective(skuAttrValue);
+                }
             }
         }
 
@@ -74,11 +93,18 @@ public class SKUServiceImpl implements ISKUService {
         List<SkuSaleAttrValue> saleAttrValueList = skuInfo.getSkuSaleAttrValueList();
         if (saleAttrValueList != null) {
             for (SkuSaleAttrValue skuSaleAttrValue : saleAttrValueList) {
-                skuSaleAttrValue.setId(null);
+                if (skuSaleAttrValue == null) {
+                    continue;
+                }
                 skuSaleAttrValue.setSkuId(skuId);
-                skuSaleAttrValueMapper.insertSelective(skuSaleAttrValue);
+                if (skuSaleAttrValue.getId() == null) {
+                    skuSaleAttrValueMapper.insertSelective(skuSaleAttrValue);
+                } else {
+                    skuSaleAttrValueMapper.updateByPrimaryKeySelective(skuSaleAttrValue);
+                }
             }
         }
+        // 说明：这里只做新增/更新，不删除前端未提交的旧图片或旧属性值。
     }
 
     @Override
@@ -89,58 +115,65 @@ public class SKUServiceImpl implements ISKUService {
 
         String key = "sku:" + skuInfoId + ":info";
         String lockKey = "sku:" + skuInfoId + ":lock";
-        Object cached = redisUtils.get(key);
+        // 抢锁失败最多重试 3 次，避免无限递归导致栈溢出或请求一直挂起
+        int maxRetry = 3;
 
-        // 1. 缓存命中，直接反序列化返回
-        if (cached != null) {
-            return new Gson().fromJson(cached.toString(), SkuInfo.class);
-        }
+        for (int attempt = 0; attempt <= maxRetry; attempt++) {
+            // 1. 每次循环先查缓存：等待锁期间可能已被其他线程回填
+            Object cached = redisUtils.get(key);
+            if (cached != null) {
+                return new Gson().fromJson(cached.toString(), SkuInfo.class);
+            }
 
-        // 2. 缓存未命中：用 UUID 作为持锁标识，防止误删别人的锁；5 秒自动过期防死锁
-        String currentThreadLock = UUID.randomUUID().toString();
-        boolean isLock = redisUtils.setNX(lockKey, currentThreadLock, 5, TimeUnit.SECONDS);
+            // 2. 缓存未命中才抢锁：UUID 作为持锁标识，5 秒自动过期防死锁
+            String currentThreadLock = UUID.randomUUID().toString();
+            boolean isLock = redisUtils.setNX(lockKey, currentThreadLock, 5, TimeUnit.SECONDS);
 
-        if (!isLock) {
-            // 没抢到锁：睡 1s 再重试（生产环境建议改成有限次数的 while 循环）
+            if (!isLock) {
+                if (attempt == maxRetry) {
+                    return null;
+                }
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+                continue;
+            }
+
             try {
-                Thread.sleep(1000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return null;
+                SkuInfo skuInfo = skuInfoMapper.selectByPrimaryKey(skuInfoId.longValue());
+
+                if (skuInfo == null) {
+                    // 3. 防穿透：库里也没有，缓存空值 5 分钟
+                    redisUtils.set(key, new Gson().toJson(null), 5, TimeUnit.MINUTES);
+                    return null;
+                }
+
+                // 4. 回填子表数据
+                SkuImageExample imageExample = new SkuImageExample();
+                imageExample.createCriteria().andSkuIdEqualTo(skuInfoId.longValue());
+                skuInfo.setSkuImageList(skuImageMapper.selectByExample(imageExample));
+
+                SkuSaleAttrValueExample valueExample = new SkuSaleAttrValueExample();
+                valueExample.createCriteria().andSkuIdEqualTo(skuInfoId.longValue());
+                skuInfo.setSkuSaleAttrValueList(skuSaleAttrValueMapper.selectByExample(valueExample));
+
+                // 5. 防雪崩：随机 60~301 秒过期，避免大批缓存同时失效
+                redisUtils.set(key, new Gson().toJson(skuInfo),
+                        ThreadLocalRandom.current().nextInt(241) + 60, TimeUnit.SECONDS);
+                return skuInfo;
+            } finally {
+                // 6. Lua 保证「判断是不是自己的锁 + 删除」是原子操作
+                redisUtils.execLuaScript(
+                        "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end",
+                        Long.class,
+                        Collections.<Object>singletonList(lockKey),
+                        currentThreadLock);
             }
-            return findBySkuInfoId(skuInfoId);
         }
-
-        try {
-            SkuInfo skuInfo = skuInfoMapper.selectByPrimaryKey(skuInfoId.longValue());
-
-            if (skuInfo == null) {
-                // 3. 防穿透：库里也没有，缓存空值 5 分钟
-                redisUtils.set(key, new Gson().toJson(null), 5, TimeUnit.MINUTES);
-                return null;
-            }
-
-            // 4. 回填子表数据
-            SkuImageExample imageExample = new SkuImageExample();
-            imageExample.createCriteria().andSkuIdEqualTo(skuInfoId.longValue());
-            skuInfo.setSkuImageList(skuImageMapper.selectByExample(imageExample));
-
-            SkuSaleAttrValueExample valueExample = new SkuSaleAttrValueExample();
-            valueExample.createCriteria().andSkuIdEqualTo(skuInfoId.longValue());
-            skuInfo.setSkuSaleAttrValueList(skuSaleAttrValueMapper.selectByExample(valueExample));
-
-            // 5. 防雪崩：随机 60~301 秒过期，避免大批缓存同时失效
-            redisUtils.set(key, new Gson().toJson(skuInfo),
-                    ThreadLocalRandom.current().nextInt(241) + 60, TimeUnit.SECONDS);
-            return skuInfo;
-        } finally {
-            // 6. Lua 保证「判断是不是自己的锁 + 删除」是原子操作
-            redisUtils.execLuaScript(
-                    "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end",
-                    Long.class,
-                    Collections.<Object>singletonList(lockKey),
-                    currentThreadLock);
-        }
+        return null;
     }
 
     @Override
@@ -176,6 +209,9 @@ public class SKUServiceImpl implements ISKUService {
 
     @Override
     public List<SkuInfo> findAll(Long catalog3Id) {
+        if (catalog3Id == null) {
+            return Collections.emptyList();
+        }
         // 1. 查基本列表（按 id 倒序，保证返回顺序稳定）
         SkuInfoExample infoExample = new SkuInfoExample();
         infoExample.createCriteria().andCatalog3IdEqualTo(catalog3Id);
@@ -226,6 +262,9 @@ public class SKUServiceImpl implements ISKUService {
 
     @Override
     public BigDecimal findPriceBySkuId(Long skuId) {
+        if (skuId == null) {
+            return null;
+        }
         SkuInfo skuInfo = skuInfoMapper.selectByPrimaryKey(skuId);
         if (skuInfo == null || skuInfo.getPrice() == null) {
             return null;

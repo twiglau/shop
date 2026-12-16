@@ -44,12 +44,14 @@ public class SPUController {
     }
 
     @GetMapping("/productSaleAttrsAndCheck")
-    public List<ProductSaleAttr> productSaleAttrsAndCheck(Integer spuId,Integer skuId) {
+    public List<ProductSaleAttr> productSaleAttrsAndCheck(
+            @RequestParam(value = "spuId", required = false) Integer spuId,
+            @RequestParam(value = "skuId", required = false) Integer skuId) {
         return spuService.findSPUSaleAttrAndCheck(spuId, skuId);
     }
 
     @GetMapping("/findSPUBySkuId")
-    public ProductInfo findSPUBySkuId(Long skuId) {
+    public ProductInfo findSPUBySkuId(@RequestParam(value = "skuId", required = false) Long skuId) {
         return spuService.findSPUBySkuId(skuId);
     }
 

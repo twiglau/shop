@@ -35,6 +35,11 @@ mybatis:
   # ** 需要保留，否则扫不到 mapper/custom/ 子目录下的自定义 mapper
   mapper-locations: classpath*:mapper/**/*.xml
 
+# 图片服务器前缀：保存 SPU 图片时仅相对路径会拼接该前缀
+shop:
+  image:
+    url-prefix: http://175.178.16.179:8888/
+
 # 打印 sql 语句
 logging:
   level:

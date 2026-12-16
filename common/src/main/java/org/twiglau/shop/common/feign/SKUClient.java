@@ -59,4 +59,10 @@ public interface SKUClient {
      */
     @PostMapping("/shop/product/orderLockStock")
     ResponseData<Order> orderLockStock(@RequestBody List<OrderItem> orderItemList);
+
+    /**
+     * 关单/超时未支付时解锁库存，重复调用只会解锁一次（幂等）
+     */
+    @PostMapping("/shop/product/orderUnlockStock")
+    ResponseData<Order> orderUnlockStock(@RequestParam("orderId") Long orderId);
 }
