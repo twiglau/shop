@@ -1,5 +1,6 @@
 package org.twiglau.shop.productprovider.service.impl;
 
+import com.google.gson.Gson;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +13,7 @@ import org.twiglau.shop.common.mapper.custom.SkuInfoCustomMapper;
 import org.twiglau.shop.common.mapper.custom.WareSkuCustomMapper;
 import org.twiglau.shop.common.pojo.*;
 import org.twiglau.shop.common.service.ISKUService;
+import org.twiglau.shop.common.utils.RedisUtils;
 import org.twiglau.shop.common.vo.OrderItem;
 
 import java.math.BigDecimal;
@@ -20,6 +22,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,6 +37,7 @@ public class SKUServiceImpl implements ISKUService {
     private final SkuSaleAttrValueMapper skuSaleAttrValueMapper;
     private final SkuInfoCustomMapper skuInfoCustomMapper;
     private final WareSkuCustomMapper wareSkuCustomMapper;
+    private final RedisUtils redisUtils;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -73,12 +79,95 @@ public class SKUServiceImpl implements ISKUService {
 
     @Override
     public SkuInfo findBySkuInfoId(Integer skuInfoId) {
-        return null;
+        if (skuInfoId == null) {
+            return null;
+        }
+
+        String key = "sku:" + skuInfoId + ":info";
+        String lockKey = "sku:" + skuInfoId + ":lock";
+        Object cached = redisUtils.get(key);
+
+        // 1. 缓存命中，直接反序列化返回
+        if (cached != null) {
+            return new Gson().fromJson(cached.toString(), SkuInfo.class);
+        }
+
+        // 2. 缓存未命中：用 UUID 作为持锁标识，防止误删别人的锁；5 秒自动过期防死锁
+        String currentThreadLock = UUID.randomUUID().toString();
+        boolean isLock = redisUtils.setNX(lockKey, currentThreadLock, 5, TimeUnit.SECONDS);
+
+        if (!isLock) {
+            // 没抢到锁：睡 1s 再重试（生产环境建议改成有限次数的 while 循环）
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+            return findBySkuInfoId(skuInfoId);
+        }
+
+        try {
+            SkuInfo skuInfo = skuInfoMapper.selectByPrimaryKey(skuInfoId.longValue());
+
+            if (skuInfo == null) {
+                // 3. 防穿透：库里也没有，缓存空值 5 分钟
+                redisUtils.set(key, new Gson().toJson(null), 5, TimeUnit.MINUTES);
+                return null;
+            }
+
+            // 4. 回填子表数据
+            SkuImageExample imageExample = new SkuImageExample();
+            imageExample.createCriteria().andSkuIdEqualTo(skuInfoId.longValue());
+            skuInfo.setSkuImageList(skuImageMapper.selectByExample(imageExample));
+
+            SkuSaleAttrValueExample valueExample = new SkuSaleAttrValueExample();
+            valueExample.createCriteria().andSkuIdEqualTo(skuInfoId.longValue());
+            skuInfo.setSkuSaleAttrValueList(skuSaleAttrValueMapper.selectByExample(valueExample));
+
+            // 5. 防雪崩：随机 60~301 秒过期，避免大批缓存同时失效
+            redisUtils.set(key, new Gson().toJson(skuInfo),
+                    ThreadLocalRandom.current().nextInt(241) + 60, TimeUnit.SECONDS);
+            return skuInfo;
+        } finally {
+            // 6. Lua 保证「判断是不是自己的锁 + 删除」是原子操作
+            redisUtils.execLuaScript(
+                    "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end",
+                    Long.class,
+                    Collections.<Object>singletonList(lockKey),
+                    currentThreadLock);
+        }
     }
 
     @Override
     public Map<String, Long> findSkuSaleAttrValuesBySpuId(Long spuId) {
-        return Collections.emptyMap();
+        Map<String, Long> result = new HashMap<>();
+        if (spuId == null) {
+            return result;
+        }
+
+        // SQL 已按 skuId 分组，每个 SkuInfo 带 skuSaleAttrValueList（含 saleAttrValueId）
+        // key = 该 sku 的全部属性值 id 去重升序后用 # 拼接（如 328#331），value = skuId
+        // 与 selectSkuIdByValueIds 的入参格式一致，前端选中属性值后可直接查此 map
+        List<SkuInfo> skuInfoList = skuInfoCustomMapper.selectSkuSaleAttrValuesBySpuId(spuId);
+        for (SkuInfo skuInfo : skuInfoList) {
+            if (skuInfo == null || skuInfo.getId() == null || skuInfo.getSkuSaleAttrValueList() == null) {
+                continue;
+            }
+            String valueKey = skuInfo.getSkuSaleAttrValueList().stream()
+                    .filter(Objects::nonNull)
+                    .map(SkuSaleAttrValue::getSaleAttrValueId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .sorted()
+                    .map(String::valueOf)
+                    .collect(Collectors.joining("#"));
+            if (valueKey.isEmpty()) {
+                continue;
+            }
+            result.put(valueKey, skuInfo.getId());
+        }
+        return result;
     }
 
     @Override

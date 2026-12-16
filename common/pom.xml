@@ -74,6 +74,13 @@
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
+        <!-- SKU 详情缓存中用 Gson 做 JSON 序列化（JDK 8 兼容版本） -->
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>2.10.1</version>
+        </dependency>
+
         <!-- SearchSkuInfo 的 @Document / @Field 注解所需（版本由 spring-data-bom 管理） -->
         <dependency>
             <groupId>org.springframework.data</groupId>

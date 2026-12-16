@@ -18,8 +18,9 @@ import java.time.Duration;
  * Redis 配置。
  * <p>Spring Boot 自动配置里 {@code @ConditionalOnMissingBean(name = "redisTemplate")}，
  * 只要容器中存在名为 redisTemplate 的 Bean，就会使用它而不再创建默认的（JDK 序列化）模板。</p>
- * <p>默认模板的 key/value 都用 JDK 序列化，在 redis-cli 里看到的是乱码，故改用：
- * key 走 String，value 走 JSON，既便于排查也便于跨语言读取。</p>
+ * <p>RedisTemplate 的 key / value / hashKey / hashValue 全部用 StringRedisSerializer，与 shop-a 保持一致：
+ * 存进去的 JSON 字符串原样保存，redis-cli 里可直接读到，缓存逻辑用 Gson 自行序列化/反序列化。</p>
+ * 注意：下面的两个 CacheManager 是另一套配置（供 {@code @Cacheable} 使用），与 RedisTemplate 互不影响。
  */
 @Configuration
 public class RedisConfig {
@@ -29,16 +30,12 @@ public class RedisConfig {
         RedisTemplate<Object, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
 
-        StringRedisSerializer keySerializer = new StringRedisSerializer();
-        GenericJackson2JsonRedisSerializer valueSerializer = new GenericJackson2JsonRedisSerializer();
-
-        template.setKeySerializer(keySerializer);
-        template.setHashKeySerializer(keySerializer);
-        template.setValueSerializer(valueSerializer);
-        template.setHashValueSerializer(valueSerializer);
-
-        // 兜底序列化器：避免个别操作（如 opsForHyperLogLog、execute 回调）回退到 JDK 序列化
-        template.setDefaultSerializer(valueSerializer);
+        // 与 shop-a 一致：key / value / hashKey / hashValue 全部用 String 序列化
+        StringRedisSerializer serializer = new StringRedisSerializer();
+        template.setKeySerializer(serializer);
+        template.setValueSerializer(serializer);
+        template.setHashKeySerializer(serializer);
+        template.setHashValueSerializer(serializer);
 
         return template;
     }
