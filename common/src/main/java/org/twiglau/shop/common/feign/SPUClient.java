@@ -4,9 +4,11 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
+import org.twiglau.shop.common.pojo.BaseSaleAttr;
 import org.twiglau.shop.common.pojo.ProductImage;
 import org.twiglau.shop.common.pojo.ProductInfo;
 import org.twiglau.shop.common.pojo.ProductSaleAttr;
@@ -23,6 +25,12 @@ public interface SPUClient {
 
     @GetMapping("/shop/product/productInfoList")
     List<ProductInfo> productInfoList(@RequestParam("catalog3Id") Integer catalog3Id);
+
+    /**
+     * 新增或修改 SPU（图片、销售属性随 SPU 一起提交）
+     */
+    @PostMapping("/shop/product/saveSpuInfo")
+    void saveProductInfo(@RequestBody ProductInfo productInfo);
 
     /**
      * 文件上传，multipart/form-data

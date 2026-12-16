@@ -5,11 +5,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.twiglau.shop.common.pojo.BaseAttrInfo;
-import org.twiglau.shop.common.pojo.BaseAttrValue;
-import org.twiglau.shop.common.pojo.BaseCatalog1;
-import org.twiglau.shop.common.pojo.BaseCatalog2;
-import org.twiglau.shop.common.pojo.BaseCatalog3;
+import org.twiglau.shop.common.pojo.*;
 
 import java.util.List;
 
@@ -29,6 +25,11 @@ import java.util.List;
  */
 @FeignClient(name = "shop-product-provider", contextId = "productClient")
 public interface ProductClient extends SKUClient, SPUClient {
+
+    // ---------------- 平台基本属性（对应 BaseSaleAttrController） ----------------
+
+    @PostMapping("/shop/product/baseSaleAttrList")
+    List<BaseSaleAttr> findAllBaseSaleAttr();
 
     // ---------------- 平台属性（对应 ProductAttrInfoController） ----------------
 

@@ -47,6 +47,7 @@
         <module>shop-user-provider</module>
         <module>shop-user-consumer</module>
         <module>shop-product-provider</module>
+        <module>shop-product-consumer</module>
     </modules>
 
     <dependencyManagement>

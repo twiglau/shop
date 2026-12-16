@@ -22,6 +22,11 @@ public class SPUController {
         return spuService.findAll(catalog3Id);
     }
 
+    @PostMapping("/saveSpuInfo")
+    public void saveSpuInfo(@RequestBody ProductInfo productInfo) {
+        spuService.saveProductInfo(productInfo);
+    }
+
     @PostMapping("/fileUpload")
     public String fileUpload(@RequestParam("file") MultipartFile file) {
         // TODO

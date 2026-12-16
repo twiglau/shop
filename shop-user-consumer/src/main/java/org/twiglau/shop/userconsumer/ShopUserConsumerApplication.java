@@ -18,6 +18,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 public class ShopUserConsumerApplication {
 
     public static void main(String[] args) {
+
         SpringApplication.run(ShopUserConsumerApplication.class, args);
     }
 }
