@@ -9,6 +9,8 @@ import org.twiglau.shop.common.mapper.SkuAttrValueMapper;
 import org.twiglau.shop.common.mapper.SkuImageMapper;
 import org.twiglau.shop.common.mapper.SkuInfoMapper;
 import org.twiglau.shop.common.mapper.SkuSaleAttrValueMapper;
+import org.twiglau.shop.common.mapper.WareOrderTaskDetailMapper;
+import org.twiglau.shop.common.mapper.WareOrderTaskMapper;
 import org.twiglau.shop.common.mapper.custom.SkuInfoCustomMapper;
 import org.twiglau.shop.common.mapper.custom.WareSkuCustomMapper;
 import org.twiglau.shop.common.pojo.*;
@@ -37,6 +39,8 @@ public class SKUServiceImpl implements ISKUService {
     private final SkuSaleAttrValueMapper skuSaleAttrValueMapper;
     private final SkuInfoCustomMapper skuInfoCustomMapper;
     private final WareSkuCustomMapper wareSkuCustomMapper;
+    private final WareOrderTaskMapper wareOrderTaskMapper;
+    private final WareOrderTaskDetailMapper wareOrderTaskDetailMapper;
     private final RedisUtils redisUtils;
 
     @Override
@@ -256,7 +260,117 @@ public class SKUServiceImpl implements ISKUService {
     }
 
     @Override
+    @Transactional(rollbackFor = Throwable.class)
     public void orderLockStock(List<OrderItem> orderItemList) throws LockStockException {
+        if (orderItemList == null || orderItemList.isEmpty()) {
+            return;
+        }
 
+        // 1. 先建库存锁定工作单，供后续关单/超时解锁时使用；任意购物项失败时随事务一起回滚。
+        // 取第一个购物项的订单信息作为工作单头信息。
+        OrderItem first = orderItemList.get(0);
+        WareOrderTask task = new WareOrderTask();
+        task.setOrderSn(first.getOrderSn());
+        task.setOrderId(first.getOrderId());
+        task.setTaskStatus("1"); // 1=已锁定，待解锁
+        wareOrderTaskMapper.insertSelective(task);
+        Long taskId = task.getId();
+
+        // 2. 逐购物项锁定：查该 sku 的所有仓库，逐个用原子 UPDATE 尝试，成功即写明细并跳出。
+        for (OrderItem item : orderItemList) {
+            if (item == null || item.getSkuId() == null || item.getNumber() == null || item.getNumber() <= 0) {
+                continue;
+            }
+
+            // 查该 sku 的所有仓库，逐个尝试锁定
+            WareSkuExample wareSkuExample = new WareSkuExample();
+            wareSkuExample.createCriteria().andSkuIdEqualTo(item.getSkuId());
+            List<WareSku> wareSkuList = wareSkuCustomMapper.selectByExample(wareSkuExample);
+            boolean locked = false;
+            for (WareSku wareSku : wareSkuList) {
+                if (wareSku == null || wareSku.getId() == null) {
+                    continue;
+                }
+                // 原子锁库存：影响行数 > 0 表示这个仓库锁定成功
+                if (wareSkuCustomMapper.lockStock(item.getSkuId(), wareSku.getWarehouseId(), item.getNumber()) > 0) {
+                    // 写工作单明细，记录锁在哪个仓库、锁了几件
+                    WareOrderTaskDetail detail = new WareOrderTaskDetail();
+                    detail.setTaskId(taskId);
+                    detail.setSkuId(item.getSkuId());
+                    detail.setSkuNums(item.getNumber());
+                    detail.setWareId(wareSku.getWarehouseId());
+                    detail.setLockStatus(1);
+                    wareOrderTaskDetailMapper.insertSelective(detail);
+                    locked = true;
+                    break;
+                }
+            }
+            if (!locked) {
+                throw new LockStockException("skuId:" + item.getSkuId() + "锁定失败");
+            }
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public void orderUnlockStock(Long orderId) {
+        if (orderId == null) {
+            return;
+        }
+
+        // 1. 按订单号找到库存锁定工作单（一单可能有多张工作单，逐张处理）
+        WareOrderTaskExample taskExample = new WareOrderTaskExample();
+        taskExample.createCriteria().andOrderIdEqualTo(orderId);
+        List<WareOrderTask> tasks = wareOrderTaskMapper.selectByExample(taskExample);
+        if (tasks == null || tasks.isEmpty()) {
+            return;
+        }
+
+        for (WareOrderTask task : tasks) {
+            if (task == null || task.getId() == null) {
+                continue;
+            }
+
+            // 2. 查该工作单下的所有明细
+            WareOrderTaskDetailExample detailExample = new WareOrderTaskDetailExample();
+            detailExample.createCriteria().andTaskIdEqualTo(task.getId());
+            List<WareOrderTaskDetail> details = wareOrderTaskDetailMapper.selectByExample(detailExample);
+            if (details == null || details.isEmpty()) {
+                continue;
+            }
+
+            for (WareOrderTaskDetail detail : details) {
+                if (detail == null || detail.getId() == null || detail.getSkuId() == null
+                        || detail.getWareId() == null || detail.getSkuNums() == null) {
+                    continue;
+                }
+
+                // 3. 幂等核心：原子地把 lock_status 从 1 改成 2，只有改成功的这次才去解锁库存。
+                // 重复消息进来时状态已是 2，条件不匹配，影响行数为 0，直接跳过。
+                WareOrderTaskDetail toUpdate = new WareOrderTaskDetail();
+                toUpdate.setLockStatus(2); // 2=已解锁
+                WareOrderTaskDetailExample cond = new WareOrderTaskDetailExample();
+                cond.createCriteria().andIdEqualTo(detail.getId()).andLockStatusEqualTo(1);
+                int changed = wareOrderTaskDetailMapper.updateByExampleSelective(toUpdate, cond);
+                if (changed == 0) {
+                    continue;
+                }
+
+                // 4. 扣减已锁定数量；返回 0 说明数据异常（锁定数不足），抛异常让整个事务回滚，
+                // 明细状态也跟着回到 1，不会出现「状态已解锁但库存没减」的不一致。
+                int unlocked = wareSkuCustomMapper.releaseStock(detail.getSkuId(), detail.getWareId(), detail.getSkuNums());
+                if (unlocked == 0) {
+                    throw new IllegalStateException("解锁失败：skuId=" + detail.getSkuId()
+                            + " 仓库=" + detail.getWareId() + " 已锁定数量不足");
+                }
+            }
+
+            // 5. 整张工作单处理完，更新头状态为已解锁
+            WareOrderTask taskToUpdate = new WareOrderTask();
+            taskToUpdate.setTaskStatus("2"); // 2=已解锁
+            WareOrderTaskExample taskCond = new WareOrderTaskExample();
+            taskCond.createCriteria().andIdEqualTo(task.getId());
+            wareOrderTaskMapper.updateByExampleSelective(taskToUpdate, taskCond);
+        }
     }
 }

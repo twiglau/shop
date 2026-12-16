@@ -17,10 +17,21 @@
         group by sku_id
     </select>
 
+    <!-- 原子解锁：仅当已锁定数量充足时才扣减，返回影响行数（1 成功 / 0 不足或不存在） -->
     <update id="releaseStock">
         UPDATE ware_sku
-        SET stock_locked=stock_locked - #{num}
+        SET stock_locked = IFNULL(stock_locked, 0) - #{num}
         WHERE sku_id = #{skuId}
           AND warehouse_id = #{wareId}
+          AND IFNULL(stock_locked, 0) &gt;= #{num}
+    </update>
+
+    <!-- 原子锁库存：可用库存充足才累加 locked，返回影响行数（1 成功 / 0 失败） -->
+    <update id="lockStock">
+        UPDATE ware_sku
+        SET stock_locked = stock_locked + #{num}
+        WHERE sku_id = #{skuId}
+          AND warehouse_id = #{wareId}
+          AND stock - stock_locked &gt;= #{num}
     </update>
 </mapper>

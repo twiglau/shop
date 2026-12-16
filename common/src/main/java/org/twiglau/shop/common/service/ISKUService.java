@@ -68,4 +68,12 @@ public interface ISKUService {
      */
     void orderLockStock(List<OrderItem> orderItemList) throws LockStockException;
 
+    /**
+     * 根据订单号解锁库存（关单/超时未支付时调用）。
+     * 通过工作单明细的 lock_status 条件更新保证幂等：重复调用只会解锁一次。
+     *
+     * @param orderId 订单 id
+     */
+    void orderUnlockStock(Long orderId);
+
 }

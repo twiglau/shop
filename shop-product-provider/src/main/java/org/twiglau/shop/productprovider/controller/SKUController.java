@@ -77,4 +77,13 @@ public class SKUController {
             return new ResponseData<>(null, 500, e.getMessage());
         }
     }
+
+    /**
+     * 关单/超时未支付时解锁库存，重复调用只会解锁一次（幂等）
+     */
+    @PostMapping("/orderUnlockStock")
+    public ResponseData<Order> orderUnlockStock(@RequestParam("orderId") Long orderId) {
+        skuService.orderUnlockStock(orderId);
+        return new ResponseData<>(null, 200, "库存解锁成功");
+    }
 }
