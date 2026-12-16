@@ -42,6 +42,13 @@
             <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
 
+        <!-- Spring MVC：GlobalCorsConfig 的 WebMvcConfigurer / CorsRegistry 所需
+             （openfeign 只传递 spring-web，不含 spring-webmvc，需显式引入；版本由 Boot BOM 管理） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+        </dependency>
+
         <!-- MyBatis：mapper 接口 -->
         <dependency>
             <groupId>org.mybatis.spring.boot</groupId>
