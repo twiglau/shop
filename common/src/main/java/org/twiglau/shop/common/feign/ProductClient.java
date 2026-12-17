@@ -23,7 +23,8 @@ import java.util.List;
  *   <li>本接口方法与父接口之间不能有"同名同路径"，否则解析时报 {@code Overrides unsupported}</li>
  * </ul>
  */
-@FeignClient(name = "shop-product-provider", contextId = "productClient")
+@FeignClient(name = "shop-product-provider", contextId = "productClient",
+        fallbackFactory = ProductClientFallbackFactory.class)
 public interface ProductClient extends SKUClient, SPUClient {
 
     // ---------------- 平台基本属性（对应 BaseSaleAttrController） ----------------

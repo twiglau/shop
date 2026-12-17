@@ -34,6 +34,18 @@
             <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
 
+        <!-- Resilience4j 熔断：与 OpenFeign 集成，版本由 Spring Cloud BOM 管理 -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-circuitbreaker-resilience4j</artifactId>
+        </dependency>
+
+        <!-- Actuator：暴露 /actuator/circuitbreakers 端点，用于验证熔断配置是否生效 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
         <!-- 公共模块：pojo / feign 接口 -->
         <dependency>
             <groupId>org.twiglau</groupId>

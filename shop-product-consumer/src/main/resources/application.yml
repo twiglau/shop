@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: shop-product-consumer
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s   # 缩短空列表缓存时间，默认35s
 
 # 注册到 eureka，并从注册表按服务名发现 shop-user-provider
 eureka:
@@ -20,3 +24,33 @@ feign:
       default:
         connect-timeout: 5000
         read-timeout: 5000
+  # 让 OpenFeign 的调用被 Spring Cloud CircuitBreaker 包裹（当前版本 OpenFeign 3.1.9 用这个前缀）
+  # 默认 false；不打开的话下面 resilience4j 的配置对 Feign 调用完全不生效
+  circuitbreaker:
+    enabled: true
+
+# Resilience4j 熔断参数
+# 注意：Feign 每个方法会生成一个熔断实例，名字形如 ProductClient#getCatalog1()，
+# 无法逐个配置，所以统一放在 configs.default 作为全局默认配置。
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        failureRateThreshold: 50          # 失败率超过 50% 打开熔断器
+        minimumNumberOfCalls: 5           # 至少 5 次调用后才计算失败率
+        slidingWindowSize: 10             # 基于最近 10 次调用统计
+        slidingWindowType: COUNT_BASED    # 按调用次数统计（另一个是 TIME_BASED）
+        waitDurationInOpenState: 10s      # 熔断打开后 10s 进入半开状态尝试放行
+        permittedNumberOfCallsInHalfOpenState: 3  # 半开时放行 3 次探测调用
+        automaticTransitionFromOpenToHalfOpenEnabled: true  # 到期自动转半开，无需请求触发
+        registerHealthIndicator: true     # 注册健康指标，便于 /actuator/health 观察
+
+# 暴露熔断端点，用于验证配置是否真正生效
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,circuitbreakers,circuitbreakerevents
+  endpoint:
+    health:
+      show-details: always
