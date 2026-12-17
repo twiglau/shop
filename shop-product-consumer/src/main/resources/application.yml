@@ -54,3 +54,8 @@ management:
   endpoint:
     health:
       show-details: always
+  # common 传递进来的 ES 客户端并非本服务所需，关闭其健康检查，
+  # 避免 /actuator/health 每次都去连本地 ES 抛 Connection refused 导致整体 DOWN
+  health:
+    elasticsearch:
+      enabled: false

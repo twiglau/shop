@@ -12,9 +12,9 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 @SpringBootApplication(scanBasePackages = "org.twiglau.shop")
 @EnableDiscoveryClient
 @MapperScan("org.twiglau.shop.common.mapper")
-public class UserProviderApplication {
+public class ShopUserProviderApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(UserProviderApplication.class, args);
+        SpringApplication.run(ShopUserProviderApplication.class, args);
     }
 }
