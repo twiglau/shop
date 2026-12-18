@@ -88,10 +88,11 @@
             <version>2.10.1</version>
         </dependency>
 
-        <!-- SearchSkuInfo 的 @Document / @Field 注解所需（版本由 spring-data-bom 管理） -->
+        <!-- Spring Data ES Boot Starter：传递引入 @Document/@Field 注解 + RestHighLevelClient 客户端
+             + ElasticsearchRestTemplate 自动配置，版本由 Spring Boot 2.7.18 BOM 管理（对应 ES 7.17.x） -->
         <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-elasticsearch</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-elasticsearch</artifactId>
         </dependency>
     </dependencies>
 
