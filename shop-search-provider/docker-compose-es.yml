@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.24
+    container_name: es
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      # ============ 安全认证 ============
+      - xpack.security.enabled=false            # 🔴 开启后所有 REST API 需 Basic Auth
+      # - xpack.security.http.ssl.enabled=true # 生产环境建议再开 SSL（本地开发先不用）
+      - TZ=Asia/Shanghai
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+      - es-plugins:/usr/share/elasticsearch/plugins
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:7.17.24
+    container_name: kibana
+    depends_on:
+      - elasticsearch
+    environment:
+      # Mac 容器内访问宿主机服务用 host.docker.internal
+      - ELASTICSEARCH_HOSTS=http://host.docker.internal:9200
+      # ============ Kibana 也要用 elastic 用户连 ES ============
+      #- ELASTICSEARCH_USERNAME=elastic
+      #- ELASTICSEARCH_PASSWORD=${ES_ELASTIC_PASSWORD:changeme}
+      - TZ=Asia/Shanghai
+    ports:
+      - "5601:5601"
+
+volumes:
+  es-data:
+  es-plugins:

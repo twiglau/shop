@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.twiglau</groupId>
+        <artifactId>shop</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>shop-search-provider</artifactId>
+    <name>shop-search-provider</name>
+    <description>搜索服务提供者</description>
+
+
+    <dependencies>
+        <!-- Web -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Eureka 客户端：注册到注册中心 -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+        </dependency>
+
+        <!-- 公共模块：pojo / feign（已传递引入 spring-boot-starter-data-elasticsearch，
+             RestHighLevelClient / ElasticsearchRestTemplate / @Document/@Field 注解均来自此）
+             排除 MyBatis starter —— search-provider 只查 ES 不碰 MySQL，
+             避免 DataSourceAutoConfiguration / MybatisAutoConfiguration 启动时报错 -->
+        <dependency>
+            <groupId>org.twiglau</groupId>
+            <artifactId>shop-common</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.mybatis.spring.boot</groupId>
+                    <artifactId>mybatis-spring-boot-starter</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- search-provider 职责只做 ES 全文查询，不碰 MySQL，
+             所以不引 MyBatis / MySQL 驱动 / Druid；
+             如果后续搜索索引需要同步 MySQL 商品数据，由 shop-product-provider
+             写库后 Feign 调用本服务重建索引，或走 Canal 监听 binlog 异步同步 -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
