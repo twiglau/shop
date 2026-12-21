@@ -1,17 +1,14 @@
-# 应用名称
+# 应用名称（端口对齐 shop-a：8083）
 server:
-  port: 9003
+  port: ${SERVER_PORT:8083}
 
 spring:
   application:
     name: shop-search-provider
-  # ES 连接（search-provider 只做 ES 全文查询，不碰 MySQL）
-  # Boot 2.7.x 正确配置是 spring.elasticsearch.uris（无 rest: 子层级）
-  # IntelliJ 提示 spring.elasticsearch.rest.uris 已废弃，改用下面这个：
+  # ES（search-provider 只做 ES 全文查询，不碰 MySQL，Canal consumer 已迁到 shop-sync-consumer）
+  # 本地默认 127.0.0.1:9200，即 infra compose 映射到宿主机的端口
   elasticsearch:
-    uris: http://127.0.0.1:9200
-    # username: elastic                  # 开 xpack.security 时用
-    # password: changeme
+    uris: http://${ES_HOST:127.0.0.1}:${ES_PORT:9200}
     connection-timeout: 1s
     socket-timeout: 30s
 
@@ -19,7 +16,8 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: http://127.0.0.1:8000/eureka/
+      defaultZone: ${EUREKA_URL:http://127.0.0.1:8000/eureka/}
   instance:
-    prefer-ip-address: false
-    hostname: 127.0.0.1
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
+    hostname: ${EUREKA_HOSTNAME:127.0.0.1}
+    instance-id: ${EUREKA_INSTANCE_ID:${spring.cloud.client.ip-address}:${spring.application.name}:${server.port}}

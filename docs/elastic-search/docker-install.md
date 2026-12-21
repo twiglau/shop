@@ -16,6 +16,8 @@
 
 本项目锁定 **`7.17.24`**（ES 7 最终稳定版）。
 
+> 当前项目的中间件编排已统一在 `deploy/infra/docker-compose.yml`（MySQL + Redis + ES + Kibana），下文以独立的 `docker-compose-es.yml` 为例讲解，配置片段可直接对应到 `deploy/infra/docker-compose.yml` 的 `elasticsearch` / `kibana` 服务。
+
 ---
 
 ## 2. 平台差异速查表（先看这个）
@@ -562,6 +564,8 @@ Kibana 控制台：<http://127.0.0.1:5601>
 ## 9. 安装 IK 中文分词器（强烈推荐）
 
 两平台命令相同。版本号**必须跟 ES 镜像完全一致**。
+
+> 当前项目使用 `deploy/infra/docker-compose.yml` 部署 ES 时，已内置一次性任务 `es-ik-installer`：首次 `docker compose up -d` 会自动把 IK 7.17.24 安装到 `shop-es-plugins` 数据卷（需要联网），装好后再次启动会自动跳过。下面手动步骤用于单独部署 ES 或自动安装失败时兜底。
 
 ```bash
 docker exec -it es /bin/bash

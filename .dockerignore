@@ -1,0 +1,10 @@
+.git
+.idea
+.DS_Store
+.screenshots
+.workbuddy
+docs
+deploy
+**/target
+*.md
+shop.http

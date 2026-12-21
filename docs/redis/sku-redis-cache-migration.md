@@ -240,7 +240,7 @@ redisUtils.set(key, objectMapper.writeValueAsString(skuInfo), ttl, TimeUnit.SECO
 2. **编译**：`mvn -pl shop-product-provider -am clean package -DskipTests`（JDK 8）返回 `BUILD SUCCESS`。
 3. **启动**：provider 启动日志出现 `Started ShopProductProviderApplication`，无 Redis 连接异常。
    - 注意：当前数据源 URL 缺 `allowPublicKeyRetrieval=true`，本地 MySQL 8 可能报 `Public Key Retrieval is not allowed`，需先解决才能做接口实测。
-4. **首次请求（走数据库）**：`GET http://127.0.0.1:9000/shop/product/{一个存在的skuId}`，返回完整 `SkuInfo`，包含 `skuImageList` 与 `skuSaleAttrValueList`。
+4. **首次请求（走数据库）**：`GET http://127.0.0.1:8082/shop/product/{一个存在的skuId}`，返回完整 `SkuInfo`，包含 `skuImageList` 与 `skuSaleAttrValueList`。
 5. **核对缓存**：`redis-cli keys 'sku:*'`，应看到 `sku:{id}:info`；`ttl sku:{id}:info` 应在 60~301 之间。
 6. **锁已释放**：请求结束后 `exists sku:{id}:lock` 应为 0（而不是等 5 秒才变成 0）——这是第 6 节提到的序列化差异的关键验证点。
 7. **二次请求（走缓存）**：再次调用同一接口，观察日志中三条 mapper 查询不再执行（可结合 MyBatis 日志）。

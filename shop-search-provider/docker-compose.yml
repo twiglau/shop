@@ -1,0 +1,21 @@
+# 单独部署搜索读服务（依赖 Elasticsearch、Eureka）：
+#   docker compose -f shop-search-provider/docker-compose.yml up -d --build
+# 跨服务器部署时在 .env 覆盖 ES_HOST / ES_PORT / EUREKA_URL
+services:
+  shop-search-provider:
+    build:
+      context: ..
+      dockerfile: shop-search-provider/Dockerfile
+    container_name: shop-search-provider
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-8083}:8083"
+    environment:
+      - SERVER_PORT=8083
+      - ES_HOST=${ES_HOST:-host.docker.internal}
+      - ES_PORT=${ES_PORT:-9200}
+      - EUREKA_URL=${EUREKA_URL:-http://host.docker.internal:8000/eureka/}
+      - EUREKA_PREFER_IP=${EUREKA_PREFER_IP:-true}
+      - JAVA_OPTS=${JAVA_OPTS:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

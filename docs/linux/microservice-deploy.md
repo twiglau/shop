@@ -7,8 +7,8 @@
 | 角色 | 服务器 | 端口 | 说明 |
 | --- | --- | --- | --- |
 | eureka-server | 服务器1 | 8000 | 注册中心，单节点 |
-| shop-user-provider | 服务器2、3 | 9000 | 同一服务的两个实例，配置完全相同 |
-| shop-user-consumer | 服务器4 | 9001 | 通过 Feign 调用 provider |
+| shop-user-provider | 服务器2、3 | 8080 | 同一服务的两个实例，配置完全相同 |
+| shop-user-consumer | 服务器4 | 8087 | 通过 Feign 调用 provider |
 
 示例中使用的内网 IP：
 
@@ -99,7 +99,7 @@ curl -s http://127.0.0.1:8000/eureka/apps | head -5                  # 查看注
 
 ```yaml
 server:
-  port: 9000
+  port: 8080
 
 spring:
   application:
@@ -160,7 +160,7 @@ systemctl enable --now shop-user-provider
 ### 验证
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:9000/shop/member/10   # 期望 200
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/shop/member/10   # 期望 200
 # 在服务器1 上看是否两个实例都注册上来
 curl -s http://127.0.0.1:8000/eureka/apps/SHOP-USER-PROVIDER
 ```
@@ -175,7 +175,7 @@ curl -s http://127.0.0.1:8000/eureka/apps/SHOP-USER-PROVIDER
 
 ```yaml
 server:
-  port: 9001
+  port: 8087
 
 spring:
   application:
@@ -222,8 +222,8 @@ systemctl enable --now shop-user-consumer
 ### 验证
 
 ```bash
-curl -s http://127.0.0.1:9001/shop/member/10
-curl -s http://127.0.0.1:9001/shop/member/findAll | head -c 200
+curl -s http://127.0.0.1:8087/shop/member/10
+curl -s http://127.0.0.1:8087/shop/member/findAll | head -c 200
 ```
 
 ---
@@ -248,10 +248,10 @@ curl -s http://172.16.0.10:8000/eureka/apps | grep -o '"name":"[^"]*"' | sort -u
 curl -s http://172.16.0.10:8000/eureka/apps/SHOP-USER-PROVIDER | grep -c '"instanceId"'
 
 # ③ provider 直连
-curl -s -o /dev/null -w "%{http_code}\n" http://172.16.0.20:9000/shop/member/10
+curl -s -o /dev/null -w "%{http_code}\n" http://172.16.0.20:8080/shop/member/10
 
 # ④ consumer 经 Feign 调用（真正的端到端）
-curl -s http://172.16.0.30:9001/shop/member/10
+curl -s http://172.16.0.30:8087/shop/member/10
 ```
 
 第 ④ 步成功，才算整条链路通：`consumer → eureka 注册表 → provider`。
@@ -264,12 +264,12 @@ curl -s http://172.16.0.30:9001/shop/member/10
 | --- | --- | --- | --- |
 | 服务器1 | 8000 | `172.16.0.0/12`（VPC 网段） | 注册/心跳/拉注册表 |
 | 服务器1 | 22 | `你的公网IP/32` | SSH |
-| 服务器2、3 | 9000 | `172.16.0.0/12` | consumer 调用 |
+| 服务器2、3 | 8080 | `172.16.0.0/12` | consumer 调用 |
 | 服务器2、3 | 22 | `你的公网IP/32` | SSH |
-| 服务器4 | 9001 | 按需（测试期可临时放行你的 IP） | 自己访问接口 |
+| 服务器4 | 8087 | 按需（测试期可临时放行你的 IP） | 自己访问接口 |
 | 服务器4 | 22 | `你的公网IP/32` | SSH |
 
-**8000、9000 不要对 `0.0.0.0/0` 开放**；服务之间全走内网 IP，源地址只需放行 VPC 网段。
+**8000、8080 不要对 `0.0.0.0/0` 开放**；服务之间全走内网 IP，源地址只需放行 VPC 网段。
 
 > `0.0.0.0/0` 的含义、为什么不能开、自己需要访问时的替代方案，见 [microservice-network.md](./microservice-network.md) 的安全组章节。
 

@@ -1,5 +1,5 @@
 server:
-  port: 9001
+  port: ${SERVER_PORT:8087}
 
 spring:
   application:
@@ -9,9 +9,10 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: http://127.0.0.1:8000/eureka/
+      defaultZone: ${EUREKA_URL:http://127.0.0.1:8000/eureka/}
   instance:
-    prefer-ip-address: true
+    prefer-ip-address: ${EUREKA_PREFER_IP:true}
+    instance-id: ${EUREKA_INSTANCE_ID:${spring.cloud.client.ip-address}:${spring.application.name}:${server.port}}
 
 # 调用远程接口的超时时间（默认 1s，首次调用含类加载容易超时）
 feign:

@@ -1,0 +1,62 @@
+# =========================================================================
+# Canal 同步链路 —— 独立部署（可与 MySQL 同机或单独服务器）
+#   Canal Server（监听 MySQL binlog，对外 TCP 11111）
+#   Canal Admin（可视化管理，http://<IP>:8089，admin/123456）
+#
+# 启动：
+#   cd deploy/canal
+#   cp .env.example .env    # 修改 MYSQL_HOST / MYSQL_PORT 为 MySQL 可达地址
+#   docker compose up -d
+#
+# 说明：
+#   - 启动时用环境变量重写 conf/shop/instance.properties 的 master.address
+#   - 启动前删除 conf/shop/meta.dat，避免旧的 binlog 位点阻塞消费
+# =========================================================================
+
+services:
+
+  canal-server:
+    image: canal/canal-server:v1.1.7
+    container_name: shop-canal-server
+    restart: unless-stopped
+    volumes:
+      - ./conf:/home/admin/canal-server/conf
+    ports:
+      - "${CANAL_PORT:-11111}:11111"
+      - "${CANAL_METRICS_PORT:-11112}:11112"
+    environment:
+      - canal.destinations=${CANAL_DESTINATION:-shop}
+      - canal.serverId=${CANAL_SERVER_ID:-1001}
+      - canal.mq.destination=shop-binlog
+      - MYSQL_HOST=${MYSQL_HOST:-host.docker.internal}
+      - MYSQL_PORT=${MYSQL_PORT:-3307}
+      - TZ=Asia/Shanghai
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        CONF=/home/admin/canal-server/conf
+        sed -i "s|^canal.instance.master.address=.*|canal.instance.master.address=$${MYSQL_HOST}:$${MYSQL_PORT}|" "$$CONF/shop/instance.properties"
+        rm -f "$$CONF/shop/meta.dat"
+        exec /alidata/bin/main.sh /home/admin/app.sh
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 11111"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  canal-admin:
+    image: canal/canal-admin:v1.1.7
+    container_name: shop-canal-admin
+    restart: unless-stopped
+    ports:
+      - "${CANAL_ADMIN_PORT:-8089}:8089"
+    environment:
+      - server.port=8089
+      - admin.external.net.ip=${CANAL_ADMIN_EXTERNAL_IP:-127.0.0.1}
+      - TZ=Asia/Shanghai
+    depends_on:
+      canal-server:
+        condition: service_healthy

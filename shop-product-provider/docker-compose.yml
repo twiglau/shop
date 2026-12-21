@@ -1,0 +1,26 @@
+# 单独部署商品写服务（依赖 MySQL、Redis、Eureka）：
+#   docker compose -f shop-product-provider/docker-compose.yml up -d --build
+# 跨服务器部署时在 .env 覆盖 MYSQL_HOST / REDIS_HOST / EUREKA_URL
+services:
+  shop-product-provider:
+    build:
+      context: ..
+      dockerfile: shop-product-provider/Dockerfile
+    container_name: shop-product-provider
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-8082}:8082"
+    environment:
+      - SERVER_PORT=8082
+      - MYSQL_HOST=${MYSQL_HOST:-host.docker.internal}
+      - MYSQL_PORT=${MYSQL_PORT:-3307}
+      - MYSQL_DB=${MYSQL_DB:-shop}
+      - MYSQL_USER=${MYSQL_USER:-root}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-Lzy1990052812@}
+      - REDIS_HOST=${REDIS_HOST:-host.docker.internal}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - EUREKA_URL=${EUREKA_URL:-http://host.docker.internal:8000/eureka/}
+      - EUREKA_PREFER_IP=${EUREKA_PREFER_IP:-true}
+      - JAVA_OPTS=${JAVA_OPTS:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

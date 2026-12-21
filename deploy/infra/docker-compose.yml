@@ -1,0 +1,134 @@
+# =========================================================================
+# 中间件层（infra）—— 独立部署到中间件服务器
+#   MySQL 8.0（业务主库 + Canal binlog 源） / Redis / Elasticsearch / Kibana
+#
+# 启动：
+#   cd deploy/infra
+#   cp .env.example .env    # 按服务器实际环境修改
+#   docker compose up -d
+#
+# 注意：
+#   - MySQL 首次初始化（mysql-data 卷为空时）会执行 mysql/init/ 下的 01-shop.sql、02-canal.sql
+#   - 已有数据卷时不会重复执行 init 脚本
+#   - 其他服务连接 MySQL 用 <服务器IP>:3306（本机映射到 3307）
+#   - ES 的 IK 中文分词插件由 es-ik-installer 服务自动安装到 es-plugins 卷，
+#     首次启动需要联网下载；装好后会自动跳过
+# =========================================================================
+
+services:
+
+  # ========== MySQL 8.0：业务主库 + Canal binlog 源 ==========
+  mysql:
+    image: mysql:8.0.36
+    container_name: shop-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-Lzy1990052812@}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-shop}
+      TZ: Asia/Shanghai
+    ports:
+      - "${MYSQL_HOST_PORT:-3307}:3306"
+    command: >
+      --server-id=1
+      --log-bin=mysql-bin
+      --binlog-format=ROW
+      --binlog-row-image=FULL
+      --binlog_expire_logs_seconds=604800
+      --sync-binlog=1
+      --bind-address=0.0.0.0
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ========== Redis：缓存 / 分布式锁 ==========
+  redis:
+    image: redis:7.2-alpine
+    container_name: shop-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ========== IK 分词器安装器（一次性任务） ==========
+  # 首次启动（es-plugins 卷为空）时安装 IK 插件，装完退出；
+  # 之后再次启动检测到 analysis-ik 目录已存在则直接跳过。
+  es-ik-installer:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.24
+    container_name: shop-es-ik-installer
+    user: root
+    volumes:
+      - es-plugins:/usr/share/elasticsearch/plugins
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        if [ ! -d /usr/share/elasticsearch/plugins/analysis-ik ]; then
+          echo "Installing IK analyzer plugin 7.17.24 ..."
+          /usr/share/elasticsearch/bin/elasticsearch-plugin install --batch \
+            https://get.infini.cloud/elasticsearch/analysis-ik/7.17.24
+        else
+          echo "IK analyzer plugin already installed, skip."
+        fi
+    restart: "no"
+
+  # ========== Elasticsearch 7.17：商品搜索 ==========
+  # 依赖 es-ik-installer 先完成 IK 插件安装，再启动 ES
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.24
+    container_name: shop-es
+    restart: unless-stopped
+    depends_on:
+      es-ik-installer:
+        condition: service_completed_successfully
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=${ES_JAVA_OPTS:--Xms512m -Xmx512m}"
+      - xpack.security.enabled=false
+      - TZ=Asia/Shanghai
+    ports:
+      - "${ES_HOST_PORT:-9200}:9200"
+      - "${ES_TRANSPORT_HOST_PORT:-9300}:9300"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+      - es-plugins:/usr/share/elasticsearch/plugins
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ========== Kibana（可选）：ES 可视化管理 ==========
+  kibana:
+    image: docker.elastic.co/kibana/kibana:7.17.24
+    container_name: shop-kibana
+    restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - TZ=Asia/Shanghai
+    ports:
+      - "${KIBANA_HOST_PORT:-5601}:5601"
+
+volumes:
+  mysql-data:
+    name: shop-mysql-data
+  redis-data:
+    name: shop-redis-data
+  es-data:
+    name: shop-es-data
+  es-plugins:
+    name: shop-es-plugins

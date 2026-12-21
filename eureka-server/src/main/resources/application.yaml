@@ -1,5 +1,5 @@
 server:
-  port: 8000
+  port: ${SERVER_PORT:8000}
 
 spring:
   application:
@@ -7,14 +7,14 @@ spring:
 
 eureka:
   instance:
-    hostname: 127.0.0.1
-    prefer-ip-address: true
+    hostname: ${EUREKA_HOSTNAME:127.0.0.1}
+    prefer-ip-address: ${EUREKA_PREFER_IP:true}
   client:
     # 单机注册中心：不向自己注册、不从自己拉取注册表
     register-with-eureka: false
     fetch-registry: false
     service-url:
-      defaultZone: http://127.0.0.1:8000/eureka/
+      defaultZone: ${EUREKA_URL:http://127.0.0.1:8000/eureka/}
   server:
     # 开发期关闭自我保护，避免离线实例长期驻留
     enable-self-preservation: false

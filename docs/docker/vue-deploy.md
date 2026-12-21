@@ -112,7 +112,7 @@ chown -R $(id -u):$(id -g) /home/share/nodejs
 
 **② 9000 端口可能已被占用**
 
-本项目的 `shop-user-provider` 默认就用 9000。如果两者在同一台机器，容器会启动失败（`port is already allocated`）。改映射即可：
+本项目的 `shop-user-provider` 默认使用 8080。如果两者在同一台机器且端口冲突，容器会启动失败（`port is already allocated`）。改映射即可：
 
 ```shell
 -p 9001:9000     # 宿主机 9001 → 容器 9000

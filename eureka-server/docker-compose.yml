@@ -1,0 +1,17 @@
+# 单独部署注册中心：
+#   docker compose -f eureka-server/docker-compose.yml up -d --build
+services:
+  eureka-server:
+    build:
+      context: ..
+      dockerfile: eureka-server/Dockerfile
+    container_name: eureka-server
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-8000}:8000"
+    environment:
+      - SERVER_PORT=8000
+      - EUREKA_HOSTNAME=${EUREKA_HOSTNAME:-127.0.0.1}
+      - EUREKA_PREFER_IP=${EUREKA_PREFER_IP:-true}
+      - EUREKA_URL=${EUREKA_URL:-http://127.0.0.1:8000/eureka/}
+      - JAVA_OPTS=${JAVA_OPTS:-}

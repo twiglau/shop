@@ -34,3 +34,10 @@ build/
 
 ### macOS ###
 .DS_Store
+
+### 部署环境变量（.env.example 可提交，.env 不提交）###
+.env
+**/.env
+
+### Canal 运行时位点文件（容器启动时自动重建）###
+deploy/canal/conf/shop/meta.dat

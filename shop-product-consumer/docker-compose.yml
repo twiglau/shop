@@ -1,0 +1,19 @@
+# 单独部署商品聚合服务（依赖 Eureka）：
+#   docker compose -f shop-product-consumer/docker-compose.yml up -d --build
+# 跨服务器部署时在 .env 覆盖 EUREKA_URL
+services:
+  shop-product-consumer:
+    build:
+      context: ..
+      dockerfile: shop-product-consumer/Dockerfile
+    container_name: shop-product-consumer
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-9001}:9001"
+    environment:
+      - SERVER_PORT=9001
+      - EUREKA_URL=${EUREKA_URL:-http://host.docker.internal:8000/eureka/}
+      - EUREKA_PREFER_IP=${EUREKA_PREFER_IP:-true}
+      - JAVA_OPTS=${JAVA_OPTS:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

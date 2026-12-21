@@ -273,7 +273,7 @@ BeanDefinitionOverrideException: Invalid bean definition with name
 ```java
 @SpringBootTest(properties = {
         "eureka.client.enabled=false",
-        "spring.cloud.discovery.client.simple.instances.shop-product-provider[0].uri=http://127.0.0.1:9002"
+        "spring.cloud.discovery.client.simple.instances.shop-product-provider[0].uri=http://127.0.0.1:8082"
 })
 ```
 
