@@ -43,10 +43,8 @@
             </exclusions>
         </dependency>
 
-        <!-- search-provider 职责只做 ES 全文查询，不碰 MySQL，
-             所以不引 MyBatis / MySQL 驱动 / Druid；
-             如果后续搜索索引需要同步 MySQL 商品数据，由 shop-product-provider
-             写库后 Feign 调用本服务重建索引，或走 Canal 监听 binlog 异步同步 -->
+        <!-- ⭐ Canal 依赖已搬到 shop-sync-consumer（sync-consumer 专属，纯写 ES）-->
+        <!-- search-provider 现在纯查 ES，不需要连 Canal Server -->
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

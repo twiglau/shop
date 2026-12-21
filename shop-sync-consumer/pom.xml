@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.twiglau</groupId>
+        <artifactId>shop</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>shop-sync-consumer</artifactId>
+    <name>shop-sync-consumer</name>
+    <description>Canal CDC → Elasticsearch 同步消费者。只做 ES 写入，不对外暴露 HTTP API。</description>
+
+    <!-- ⭐ 关键点：sync-consumer 虽然不提供 HTTP API，但必须引 web starter
+         否则 Spring Boot 不会启动，@PostConstruct 的 Canal 初始化代码不会跑 -->
+    <dependencies>
+        <!-- shop-common：SearchSkuInfo POJO + 其他公共类 -->
+        <dependency>
+            <groupId>org.twiglau</groupId>
+            <artifactId>shop-common</artifactId>
+            <!-- sync-consumer 不需要 MyBatis / MySQL / Druid，排除掉 -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.mybatis.spring.boot</groupId>
+                    <artifactId>mybatis-spring-boot-starter</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- Web：让 Spring Boot 能启动（sync-consumer 虽不对外提供 API，
+              但 Canal @PostConstruct + @Async 要在 Spring 上下文里跑）-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Eureka Client：注册到注册中心（可选，但统一架构都加）-->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+        </dependency>
+
+        <!-- ⭐ Spring Data ES：sync-consumer 唯一核心依赖——写 ES -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-elasticsearch</artifactId>
+        </dependency>
+
+        <!-- ⭐ Canal Client：TCP 连 Canal Server，拉 binlog event -->
+        <dependency>
+            <groupId>com.alibaba.otter</groupId>
+            <artifactId>canal.client</artifactId>
+            <version>1.1.7</version>
+        </dependency>
+
+        <!-- ⭐ 必须显式加！canal.client 把 canal.protocol 声明成 optional=true，
+             Maven optional 不传递，CanalEntry/Message/RowData 这些核心类全在这里 -->
+        <dependency>
+            <groupId>com.alibaba.otter</groupId>
+            <artifactId>canal.protocol</artifactId>
+            <version>1.1.7</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+</project>

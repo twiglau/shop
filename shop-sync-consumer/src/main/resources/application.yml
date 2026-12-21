@@ -1,0 +1,29 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: shop-sync-consumer
+
+  # ES（本地默认 127.0.0.1:9200，即 infra compose 映射到宿主机的端口）
+  elasticsearch:
+    uris: http://${ES_HOST:127.0.0.1}:${ES_PORT:9200}
+
+# 注册到 eureka
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://127.0.0.1:8000/eureka/}
+  instance:
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
+    hostname: ${EUREKA_HOSTNAME:127.0.0.1}
+    instance-id: ${EUREKA_INSTANCE_ID:${spring.cloud.client.ip-address}:${spring.application.name}:${server.port}}
+
+# Canal（本地默认 127.0.0.1:11111，即 deploy/canal compose 映射到宿主机的端口）
+# subscribe 不传 filter，直接用 Canal Server instance.properties 的默认 filter.regex
+canal:
+  host: ${CANAL_HOST:127.0.0.1}
+  port: ${CANAL_PORT:11111}
+  destination: ${CANAL_DESTINATION:shop}
+  poll-batch-size: ${CANAL_POLL_BATCH_SIZE:100}
+  poll-interval-ms: ${CANAL_POLL_INTERVAL_MS:1000}

@@ -1,0 +1,26 @@
+# 单独部署 CDC 同步服务（依赖 Elasticsearch、Canal、Eureka）：
+#   docker compose -f shop-sync-consumer/docker-compose.yml up -d --build
+# 跨服务器部署时在 .env 覆盖 ES_HOST / CANAL_HOST / CANAL_PORT / EUREKA_URL
+services:
+  shop-sync-consumer:
+    build:
+      context: ..
+      dockerfile: shop-sync-consumer/Dockerfile
+    container_name: shop-sync-consumer
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-8084}:8084"
+    environment:
+      - SERVER_PORT=8084
+      - ES_HOST=${ES_HOST:-host.docker.internal}
+      - ES_PORT=${ES_PORT:-9200}
+      - CANAL_HOST=${CANAL_HOST:-host.docker.internal}
+      - CANAL_PORT=${CANAL_PORT:-11111}
+      - CANAL_DESTINATION=${CANAL_DESTINATION:-shop}
+      - CANAL_POLL_BATCH_SIZE=${CANAL_POLL_BATCH_SIZE:-100}
+      - CANAL_POLL_INTERVAL_MS=${CANAL_POLL_INTERVAL_MS:-1000}
+      - EUREKA_URL=${EUREKA_URL:-http://host.docker.internal:8000/eureka/}
+      - EUREKA_PREFER_IP=${EUREKA_PREFER_IP:-true}
+      - JAVA_OPTS=${JAVA_OPTS:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
