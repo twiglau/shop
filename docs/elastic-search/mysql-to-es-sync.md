@@ -154,7 +154,7 @@ cd deploy/infra && docker compose up -d
 #   宿主机映射 3307 -> 容器 3306
 #   ⚠️ 不要用 MySQL 8.4：已移除 SHOW MASTER STATUS，Canal 1.1.7 不兼容
 
-# Step 2. 创建 Canal 账号（首次初始化由 deploy/infra/mysql/init/02-canal.sql 自动执行）
+# Step 2. 创建 Canal 账号（首次初始化由 deploy/infra/mysql/init/03-canal.sql 自动执行）
 CREATE USER IF NOT EXISTS 'canal'@'%' IDENTIFIED WITH mysql_native_password BY 'Canal123321@';
 GRANT SELECT, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'canal'@'%';
 FLUSH PRIVILEGES;
@@ -322,49 +322,209 @@ public class CanalSkuSyncConsumer {
 
 定时轮询 MySQL（不是监听 binlog），适合不想改 MySQL 配置的场景。
 
-- logstash作为ElasticSearch常用的实时数据采集引擎，可以采集来自不同数据源的数据，并对数据进行处理后输出到多种输出源，是 Elastic Stack的重要部分；
-- logstash的数据处理过程主要包括：Inputs,Filters,Outputs 三部分，另外在Inputs和Outputs中可以使用`Codecs`对数据格式进行处理。这四个部分均
-  以插件形式存在，用户通过定义pipeline配置文件，设置需要使用的input,filter,output,codec插件，以实现特定的数据采集，数据处理，数据输出等功能；
-  > Inputs: 用于从数据源获取数据，例如：redis,mysql,syslog,rabbitmq...
-  > Filters: 用于处理数据，如格式转换等；
-  > Outputs: 用于数据输出，如MongoDB,HDFS,ElasticSearch;
+> 当前项目实际采用的是方案 B（Canal CDC），`deploy/infra/docker-compose.yml` 中**没有** Logstash / Kafka Connect 服务。下面给出如果采用方案 C 时完整的文件落点与配置，方便后续扩展或对比。
 
-### 安装 
-- xxx
+### 4.1 Logstash 数据流
 
+- Logstash 是 Elastic Stack 的实时数据采集引擎，可以采集不同数据源的数据，经过处理后输出到多种目标；
+- 数据处理过程主要包括 `Inputs`、`Filters`、`Outputs` 三部分，`Inputs` / `Outputs` 中还可以使用 `Codecs` 处理数据格式；
+- 这些能力都以插件形式存在，用户通过编写 pipeline 配置文件（`.conf`），设置 input / filter / output 插件完成采集、转换、输出；
+  - Inputs：`jdbc` 插件定时执行 SQL 查询 MySQL；
+  - Filters：`mutate` 把 MySQL 下划线列名转换成 `SearchSkuInfo` 的驼峰字段名；
+  - Outputs：`elasticsearch` 插件写入 ES `shop` 索引，`document_id => "%{id}"` 保证按主键幂等 upsert。
 
-### Logstash 配置（MySQL → ES）
+### 4.2 配置文件放在哪里（重点）
 
-```yaml
-# logstash-sku.conf
+如果采用 Logstash，建议在 `deploy/infra/` 下新增 `logstash/` 目录：
+
+```text
+deploy/infra/
+├── docker-compose.yml                    # 追加 logstash 服务（见 4.5）
+└── logstash/
+    ├── pipeline/
+    │   └── logstash-sku.conf             # 核心：input / filter / output 管道配置
+    ├── config/
+    │   └── logstash.yml                  # 可选：Logstash 自身配置
+    └── lib/
+        └── mysql-connector-j-8.2.0.jar   # MySQL JDBC 驱动（不提交二进制，部署时放入）
+```
+
+宿主机文件与容器内读取路径对应关系：
+
+| 宿主机文件 | 容器内路径 | 谁读取 | 是否必须 |
+| --- | --- | --- | --- |
+| `deploy/infra/logstash/pipeline/logstash-sku.conf` | `/usr/share/logstash/pipeline/logstash-sku.conf` | Logstash 启动时自动加载 `/usr/share/logstash/pipeline/*.conf` | ✅ 必须 |
+| `deploy/infra/logstash/config/logstash.yml` | `/usr/share/logstash/config/logstash.yml` | Logstash 进程配置（日志级别、data 目录、HTTP 端口等） | 可选 |
+| `deploy/infra/logstash/lib/mysql-connector-j-8.2.0.jar` | `/usr/share/logstash/logstash-core/lib/jars/mysql-connector-j-8.2.0.jar` | `jdbc` 插件加载 `com.mysql.cj.jdbc.Driver` | ✅ 必须（镜像默认不带 MySQL 驱动） |
+
+说明：
+
+- 官方 `docker.elastic.co/logstash/logstash:7.17.24` 镜像会自动执行 `/usr/share/logstash/pipeline/` 下所有 `.conf`，只需挂载目录，不需要额外指定 `-f`；
+- 用 `docker run` 单独启动时，可显式挂载：`-v $(pwd)/deploy/infra/logstash/pipeline/logstash-sku.conf:/usr/share/logstash/pipeline/logstash-sku.conf:ro`；
+- `config/logstash.yml` 默认可以不建，镜像已有默认配置；需要持久化 `last_run_metadata_path` 时，建议把 `/usr/share/logstash/data` 挂载到命名卷；
+- 多 pipeline 场景才需要 `config/pipelines.yml`（容器内 `/usr/share/logstash/config/pipelines.yml`），单管道不需要；
+- JDBC 驱动从 MySQL 官网下载 `mysql-connector-j-8.2.0.jar` 放到 `deploy/infra/logstash/lib/`，不要提交到 Git（可加入 `.gitignore`）。
+
+### 4.3 `pipeline/logstash-sku.conf`
+
+```ruby
+# 文件：deploy/infra/logstash/pipeline/logstash-sku.conf
+# 容器内：/usr/share/logstash/pipeline/logstash-sku.conf
+# 注意：这是 Logstash 配置语法，不是 YAML；注释用 #
+
 input {
   jdbc {
-    # 本机 MySQL 映射端口为 3307；跨服务器改成 MySQL 服务器 IP:3306
-    jdbc_connection_string => "jdbc:mysql://127.0.0.1:3307/shop"
+    # 在 deploy/infra compose 内用服务名 mysql:3306；
+    # 如果 Logstash 单独跑在宿主机/另一台服务器，改成 MySQL 内网 IP:3306 或 host.docker.internal:3307
+    jdbc_connection_string => "jdbc:mysql://mysql:3306/shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
     jdbc_user => "root"
-    jdbc_password => "Lzy1990052812@"
+    jdbc_password => "${MYSQL_PASSWORD}"   # 实际可用环境变量/密钥管理，不要把真实密码提交到 Git
     jdbc_driver_class => "com.mysql.cj.jdbc.Driver"
-    jdbc_driver_library => "/opt/logstash/lib/mysql-connector-j-8.2.0.jar"
+    jdbc_driver_library => "/usr/share/logstash/logstash-core/lib/jars/mysql-connector-j-8.2.0.jar"
 
-    # === 全量导入（第一次跑）===
-    statement => "SELECT * FROM sku_info"
+    # 首次全量导入：先执行一次
+    statement => "SELECT id, product_id, price, sku_name, sku_desc, catalog3_id, sku_default_img FROM sku_info"
 
-    # === 增量导入（后续跑）===
-    # statement => "SELECT * FROM sku_info WHERE update_time > :sql_last_value"
+    # 增量示例（注意：当前 sku_info 表没有 update_time 字段！）
+    # 方案 1：给表加 update_time 字段并建索引，再用下面配置：
+    # statement => "SELECT id, product_id, price, sku_name, sku_desc, catalog3_id, sku_default_img FROM sku_info WHERE update_time > :sql_last_value ORDER BY update_time"
     # use_column_value => true
     # tracking_column => "update_time"
-    # schedule => "*/5 * * * *"    # 每 5 分钟一次
+    # tracking_column_type => "timestamp"
+    # schedule => "*/5 * * * *"
+
+    # 方案 2：不改表结构，按主键增量只能捕获新增，捕获不到 UPDATE/DELETE：
+    # statement => "SELECT id, product_id, price, sku_name, sku_desc, catalog3_id, sku_default_img FROM sku_info WHERE id > :sql_last_value ORDER BY id"
+    # use_column_value => true
+    # tracking_column => "id"
+    # tracking_column_type => "numeric"
+    # schedule => "*/5 * * * *"
+
+    # 记录上次执行位置；挂载 data 卷后容器重启不会从头再跑
+    last_run_metadata_path => "/usr/share/logstash/data/logstash_jdbc_last_run"
+    clean_run => false
   }
+}
+
+filter {
+  mutate {
+    # MySQL 列名 → SearchSkuInfo 驼峰字段名（与 ES 索引 shop 的 mapping 对齐）
+    rename => {
+      "sku_name" => "skuName"
+      "sku_desc" => "skuDesc"
+      "catalog3_id" => "catalog3Id"
+      "sku_default_img" => "skuDefaultImg"
+    }
+    remove_field => ["@version", "@timestamp", "product_id"]
+  }
+
+  # 可选：补充 skuAttrValueList，供搜索页 valueId 过滤/聚合使用
+  # jdbc_streaming {
+  #   jdbc_connection_string => "jdbc:mysql://mysql:3306/shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
+  #   jdbc_user => "root"
+  #   jdbc_password => "${MYSQL_PASSWORD}"
+  #   jdbc_driver_class => "com.mysql.cj.jdbc.Driver"
+  #   jdbc_driver_library => "/usr/share/logstash/logstash-core/lib/jars/mysql-connector-j-8.2.0.jar"
+  #   statement => "SELECT attr_id AS attrId, value_id AS valueId, sku_id AS skuId FROM sku_attr_value WHERE sku_id = :id"
+  #   target => "skuAttrValueList"
+  # }
 }
 
 output {
   elasticsearch {
-    hosts => ["http://127.0.0.1:9200"]
+    # 同 compose 网络用 elasticsearch:9200；宿主机/跨服务器改成实际 IP:9200
+    hosts => ["http://elasticsearch:9200"]
     index => "shop"
-    document_id => "%{id}"   # 用 MySQL 主键做 ES _id，确保 upsert 幂等
+    document_id => "%{id}"   # 用 MySQL 主键做 ES _id，保证 upsert 幂等
+    # 如果 ES 开了安全认证，补上 user / password 或 api_key
   }
 }
 ```
+
+> 注意：
+> - `logstash-sku.conf` 使用 Logstash 配置语法（不是 YAML），文件后缀必须是 `.conf`；
+> - 当前 `shop` 索引 mapping 由 `shop-sync-consumer` 的 `ensureIndex()` 创建（含 IK 分词）；如果单独用 Logstash 且索引尚未创建，需先创建索引，否则 ES 动态映射不会使用 IK 分词器；
+> - 当前 `sku_info` 表没有 `update_time` 字段，原示例 `WHERE update_time > :sql_last_value` 不能直接运行；要么加字段，要么接受只能按 `id` 捕获新增。
+
+### 4.4 `config/logstash.yml`（可选）
+
+```yaml
+# 文件：deploy/infra/logstash/config/logstash.yml
+# 容器内：/usr/share/logstash/config/logstash.yml
+http.host: "0.0.0.0"
+http.port: 9600
+log.level: info
+path.data: /usr/share/logstash/data
+```
+
+### 4.5 在 `deploy/infra/docker-compose.yml` 中追加 logstash 服务
+
+当前项目未启用方案 C；如果要采用，把下面的服务追加到 `deploy/infra/docker-compose.yml` 的 `services:` 下：
+
+```yaml
+  logstash:
+    image: docker.elastic.co/logstash/logstash:7.17.24
+    container_name: shop-logstash
+    restart: unless-stopped
+    depends_on:
+      - elasticsearch
+    ports:
+      - "${LOGSTASH_HTTP_PORT:-9600}:9600"
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - ./logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./logstash/lib/mysql-connector-j-8.2.0.jar:/usr/share/logstash/logstash-core/lib/jars/mysql-connector-j-8.2.0.jar:ro
+      - logstash-data:/usr/share/logstash/data
+    environment:
+      LS_JAVA_OPTS: "-Xms256m -Xmx256m"
+
+volumes:
+  logstash-data:
+```
+
+启动与验证：
+
+```bash
+mkdir -p deploy/infra/logstash/{pipeline,config,lib}
+# 把 mysql-connector-j-8.2.0.jar 放到 deploy/infra/logstash/lib/
+cd deploy/infra
+docker compose up -d logstash
+docker logs -f shop-logstash
+
+# 查看 Logstash 管道是否加载成功
+curl http://127.0.0.1:9600/_node/pipelines?pretty
+
+# 查询 ES 文档数
+curl -s http://127.0.0.1:9200/shop/_count
+```
+
+> 如果 `deploy/infra` 的 MySQL 端口映射是 3307，而 Logstash 也在同一个 compose 网络里，`jdbc_connection_string` 必须用 `mysql:3306`，不能用 `127.0.0.1:3307`（容器里的 `127.0.0.1` 指 Logstash 自己）。
+
+### 4.6 Kafka Connect JDBC Connector 的配置文件位置
+
+如果改用 Kafka Connect，不需要写 Logstash pipeline，配置分三部分：
+
+```text
+deploy/infra/
+└── kafka-connect/
+    ├── connect-distributed.properties    # Kafka Connect 进程配置
+    ├── plugins/                          # JDBC source + ES sink connector 插件 jar
+    │   ├── confluentinc-kafka-connect-jdbc-*.jar
+    │   └── confluentinc-kafka-connect-elasticsearch-*.jar
+    └── connectors/
+        ├── sku-source.json               # JDBC Source Connector 配置（MySQL → Kafka）
+        └── es-sink.json                  # ES Sink Connector 配置（Kafka → ES）
+```
+
+- `connect-distributed.properties` 挂载到容器内 `/etc/kafka-connect/connect-distributed.properties`（或官方镜像的 `/etc/kafka/connect-distributed.properties`），启动时通过 `CONNECT_CONFIGURATION=/etc/kafka-connect/connect-distributed.properties` 指定；其中 `plugin.path=/opt/connectors`，宿主机 `./kafka-connect/plugins` 挂载到 `/opt/connectors`；
+- Connector 的 JSON 配置**不是容器启动时自动读取的**，而是通过 Kafka Connect REST API 提交：
+  ```bash
+  curl -X POST http://127.0.0.1:8083/connectors \
+    -H 'Content-Type: application/json' \
+    -d @deploy/infra/kafka-connect/connectors/sku-source.json
+  ```
+  提交后配置保存在 Kafka Connect 内部 topic（`config.storage.topic`），重启不会丢；
+- 还需要 Kafka broker 和 Schema Registry（若使用 Avro）；本项目目前没有 Kafka，若采用方案 C 需要在 `deploy/infra` 中额外增加 Kafka、Kafka Connect（及可选 Schema Registry）服务。
 
 ### 优缺点
 
@@ -372,7 +532,8 @@ output {
 |----|----|
 | 不改 MySQL 配置（不需要 binlog） | **轮询延迟**（分钟级） |
 | Logstash / Kafka Connect 生态成熟 | **漏数据风险**：轮询间隔内 DELETE + INSERT 同 id 会丢 |
-| 可以定时做全量重建（每天凌晨） | 增量靠 `update_time` 字段，业务表必须有 |
+| 可以定时做全量重建（每天凌晨） | 增量靠 `update_time` 字段，当前 `sku_info` 没有该字段 |
+| 配置独立于业务代码，可单独部署 | 字段需从下划线转驼峰，`skuAttrValueList` 需额外 `jdbc_streaming` 或 JOIN 聚合 |
 
 ---
 
