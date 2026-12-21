@@ -19,7 +19,9 @@ public class ThreadPoolConfig {
      *
      * <p>配置理由：
      *   corePoolSize=maxPoolSize=1：CanalConnector 非线程安全，只允许单线程 poll
-     *   allowCoreThreadTimeOut=false：核心线程常驻，Thread 崩了 Spring 自动补新线程保活
+     *   allowCoreThreadTimeOut=false：核心线程空闲时不被回收，保持常驻
+     *   （注意：它只负责保活线程，长循环任务异常退出后不会自动重新提交，
+     *     pollLoop() 内必须自行 catch 所有异常）
      */
     @Bean("canalExecutor")
     public ThreadPoolTaskExecutor canalExecutor() {
@@ -33,7 +35,7 @@ public class ThreadPoolConfig {
             new ThreadPoolExecutor.CallerRunsPolicy());
         exec.setWaitForTasksToCompleteOnShutdown(true);
         exec.setAwaitTerminationSeconds(30);
-        exec.initialize();
+        // ThreadPoolTaskExecutor 实现了 InitializingBean，Spring 会自动调用 initialize()
         return exec;
     }
 }
