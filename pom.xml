@@ -49,6 +49,7 @@
         <module>shop-product-provider</module>
         <module>shop-product-consumer</module>
         <module>shop-search-provider</module>
+        <module>shop-product-search-web</module>
         <module>shop-sync-consumer</module>
     </modules>
 

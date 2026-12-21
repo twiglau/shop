@@ -1,0 +1,29 @@
+server:
+  port: ${SERVER_PORT:9003}
+
+spring:
+  application:
+    name: shop-product-search-web
+  thymeleaf:
+    cache: false
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s   # 缩短空列表缓存时间，默认 35s
+
+# 注册到 eureka，并从注册表按服务名发现 shop-search-provider / shop-product-provider
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://127.0.0.1:8000/eureka/}
+  instance:
+    prefer-ip-address: ${EUREKA_PREFER_IP:true}
+    instance-id: ${EUREKA_INSTANCE_ID:${spring.cloud.client.ip-address}:${spring.application.name}:${server.port}}
+
+# 调用远程接口的超时时间（默认 1s，首次调用含类加载容易超时）
+feign:
+  client:
+    config:
+      default:
+        connect-timeout: 5000
+        read-timeout: 5000

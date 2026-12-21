@@ -1,0 +1,19 @@
+# 单独部署搜索前端 Web（依赖 Eureka、shop-search-provider、shop-product-provider）：
+#   docker compose -f shop-product-search-web/docker-compose.yml up -d --build
+# 跨服务器部署时在 .env 覆盖 EUREKA_URL 等
+services:
+  shop-product-search-web:
+    build:
+      context: ..
+      dockerfile: shop-product-search-web/Dockerfile
+    container_name: shop-product-search-web
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-9003}:9003"
+    environment:
+      - SERVER_PORT=9003
+      - EUREKA_URL=${EUREKA_URL:-http://host.docker.internal:8000/eureka/}
+      - EUREKA_PREFER_IP=${EUREKA_PREFER_IP:-true}
+      - JAVA_OPTS=${JAVA_OPTS:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
