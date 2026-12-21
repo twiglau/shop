@@ -54,7 +54,7 @@ docker ps
 ```
 
 > 首次初始化（`shop-mysql-data` 数据卷为空）会自动执行 `deploy/infra/mysql/init/` 下的 SQL：
-> `01-shop.sql`（建库建表 + 初始数据）和 `02-canal.sql`（创建 canal 账号）。
+> `01-shop.sql`（建库建表）、`02-data.sql`（测试数据）、`03-canal.sql`（创建 canal 账号）。
 > 已有数据卷时不会重复执行初始化脚本。
 
 ### 2. 启动 Canal（binlog 订阅）

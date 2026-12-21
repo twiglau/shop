@@ -8,7 +8,7 @@
 #   docker compose up -d
 #
 # 注意：
-#   - MySQL 首次初始化（mysql-data 卷为空时）会执行 mysql/init/ 下的 01-shop.sql、02-canal.sql
+#   - MySQL 首次初始化（mysql-data 卷为空时）会执行 mysql/init/ 下的 01-shop.sql（建表）、02-data.sql（测试数据）、03-canal.sql（Canal 账号）
 #   - 已有数据卷时不会重复执行 init 脚本
 #   - 其他服务连接 MySQL 用 <服务器IP>:3306（本机映射到 3307）
 #   - ES 的 IK 中文分词插件由 es-ik-installer 服务自动安装到 es-plugins 卷，

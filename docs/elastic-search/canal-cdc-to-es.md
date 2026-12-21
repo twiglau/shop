@@ -57,7 +57,7 @@ Canal 1.1.7 在初始化订阅位点时依赖 `SHOW MASTER STATUS` 命令，而 
 - `deploy/infra/docker-compose.yml` 中的 **MySQL 8.0.36**（容器名 `shop-mysql`）
 - 宿主机映射端口 **3307 → 容器 3306**（避免和本机已有 MySQL 冲突）
 - 数据卷：`shop-mysql-data`
-- 初始化脚本：`deploy/infra/mysql/init/01-shop.sql`、`02-canal.sql`
+- 初始化脚本：`deploy/infra/mysql/init/01-shop.sql`（建表）、`02-data.sql`（测试数据）、`03-canal.sql`（Canal 账号）
 
 > 不要用本机 Homebrew MySQL 8.4 作为 Canal 的 binlog 源库。
 
@@ -115,7 +115,7 @@ docker exec shop-mysql mysql -uroot -p'Lzy1990052812@' -e "SHOW MASTER STATUS\G"
 
 ### 1.3 Canal 账号
 
-由 `deploy/infra/mysql/init/02-canal.sql` 在 MySQL 首次初始化时自动创建：
+由 `deploy/infra/mysql/init/03-canal.sql` 在 MySQL 首次初始化时自动创建：
 
 ```sql
 CREATE USER IF NOT EXISTS 'canal'@'%' IDENTIFIED WITH mysql_native_password BY 'Canal123321@';
@@ -882,7 +882,7 @@ curl -s 'http://127.0.0.1:9200/shop/_doc/9999?pretty' | grep price
 | # | 问题 | 根因 | 解决方案 |
 | --- | --- | --- | --- |
 | 1 | Canal 启动失败 / `SHOW MASTER STATUS` 报错 | MySQL 8.4 移除了 `SHOW MASTER STATUS`，Canal 1.1.7 不兼容 | 使用 `deploy/infra` 的 MySQL 8.0.36 容器作为 binlog 源 |
-| 2 | `Access denied for user 'canal'` | 账号不存在、密码不一致，或认证插件是 `caching_sha2_password` | 用 `02-canal.sql` 创建账号：`IDENTIFIED WITH mysql_native_password BY 'Canal123321@'`，并授权 `REPLICATION SLAVE, REPLICATION CLIENT` |
+| 2 | `Access denied for user 'canal'` | 账号不存在、密码不一致，或认证插件是 `caching_sha2_password` | 用 `03-canal.sql` 创建账号：`IDENTIFIED WITH mysql_native_password BY 'Canal123321@'`，并授权 `REPLICATION SLAVE, REPLICATION CLIENT` |
 | 3 | Canal 解析失败 `Could not find full before columns` | binlog 不是 ROW 模式或 `binlog_row_image != FULL` | 检查 compose 中 `--binlog-format=ROW --binlog-row-image=FULL` |
 | 4 | Canal 收不到任何 event | `instance.properties` 的 filter 规则没匹配上，或 `subscribe(filter)` 触发了 filter change | 保持 `filter.regex=.*\\..*`，Java 侧用 `connector.subscribe()` 不传 filter，由 `isSkuRelatedTable()` 过滤 |
 | 5 | 订阅后只收到空事务（TRANSACTIONBEGIN/END） | `subscribe(filter)` 触发 Canal Server filter change → EventParser 重置 → binlog dump 断开 | 改为无参 `connector.subscribe()` |
@@ -942,7 +942,7 @@ docker exec shop-mysql mysql -uroot -p'Lzy1990052812@' -e "SHOW MASTER STATUS\G"
 | # | 步骤 | 文件 / 命令 | 状态 |
 | --- | --- | --- | --- |
 | 1 | MySQL 8.0 开启 ROW binlog + FULL image | `deploy/infra/docker-compose.yml` | ✅ |
-| 2 | 创建 canal 账号（mysql_native_password） | `deploy/infra/mysql/init/02-canal.sql` | ✅ |
+| 2 | 创建 canal 账号（mysql_native_password） | `deploy/infra/mysql/init/03-canal.sql` | ✅ |
 | 3 | 部署 Canal Server + Canal Admin | `deploy/canal/docker-compose.yml`、`deploy/canal/conf/` | ✅ |
 | 4 | `shop-sync-consumer` 引入 canal.client + canal.protocol | `shop-sync-consumer/pom.xml` | ✅ |
 | 5 | 配置 Canal 连接参数 | `shop-sync-consumer/src/main/resources/application.yml` | ✅ |
