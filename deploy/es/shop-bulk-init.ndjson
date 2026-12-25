@@ -1,0 +1,120 @@
+{"index": {"_index": "shop", "_id": "1"}}
+{"id": 1, "price": 2499.0, "skuName": "小米电视5 55英寸 黑色", "skuDesc": "4K超高清 智能电视", "catalog3Id": 86, "skuDefaultImg": "/list/img/5670cf96ncffa2ae6.jpg", "skuAttrValueList": [{"id": 1, "attrId": 1, "valueId": 1, "skuId": 1}]}
+{"index": {"_index": "shop", "_id": "2"}}
+{"id": 2, "price": 2899.0, "skuName": "小米电视5 65英寸 黑色", "skuDesc": "4K超高清 智能电视", "catalog3Id": 86, "skuDefaultImg": "/list/img/57d0d400nfd249af4.jpg", "skuAttrValueList": [{"id": 1, "attrId": 2, "valueId": 4, "skuId": 2}, {"id": 2, "attrId": 1, "valueId": 1, "skuId": 2}]}
+{"index": {"_index": "shop", "_id": "3"}}
+{"id": 3, "price": 5999.0, "skuName": "华为Mate60 雅丹黑 256GB", "skuDesc": "旗舰手机 卫星通信", "catalog3Id": 61, "skuDefaultImg": "/list/img/57d11c72N093250ec.jpg", "skuAttrValueList": [{"id": 1, "attrId": 3, "valueId": 6, "skuId": 3}]}
+{"index": {"_index": "shop", "_id": "4"}}
+{"id": 4, "price": 6499.0, "skuName": "华为Mate60 白玉银 512GB", "skuDesc": "旗舰手机 卫星通信", "catalog3Id": 61, "skuDefaultImg": "/list/img/58d1d078N20e18b62.jpg", "skuAttrValueList": [{"id": 1, "attrId": 4, "valueId": 9, "skuId": 4}, {"id": 2, "attrId": 3, "valueId": 6, "skuId": 4}]}
+{"index": {"_index": "shop", "_id": "5"}}
+{"id": 5, "price": 4599.0, "skuName": "海尔对开门冰箱 501L 银灰", "skuDesc": "风冷无霜 大容量", "catalog3Id": 88, "skuDefaultImg": "/list/img/593e4de0n5ff878a4.jpg", "skuAttrValueList": [{"id": 1, "attrId": 6, "valueId": 13, "skuId": 5}]}
+{"index": {"_index": "shop", "_id": "6"}}
+{"id": 6, "price": 5299.0, "skuName": "海尔对开门冰箱 601L 白色", "skuDesc": "风冷无霜 大容量", "catalog3Id": 88, "skuDefaultImg": "/list/img/599a806bn9d829c1c_1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 7, "valueId": 15, "skuId": 6}, {"id": 2, "attrId": 6, "valueId": 13, "skuId": 6}]}
+{"index": {"_index": "shop", "_id": "7"}}
+{"id": 7, "price": 8999.0, "skuName": "拯救者Y9000P i7 16G 512G", "skuDesc": "RTX4060 高性能游戏本", "catalog3Id": 287, "skuDefaultImg": "/list/img/59ddcd8cn50a50637.jpg", "skuAttrValueList": [{"id": 1, "attrId": 8, "valueId": 17, "skuId": 7}]}
+{"index": {"_index": "shop", "_id": "8"}}
+{"id": 8, "price": 10999.0, "skuName": "拯救者Y9000P i9 16G 1T", "skuDesc": "RTX4060 高性能游戏本", "catalog3Id": 287, "skuDefaultImg": "/list/img/5a08f6f6N5bab2c1c.jpg", "skuAttrValueList": [{"id": 1, "attrId": 8, "valueId": 17, "skuId": 8}]}
+{"index": {"_index": "shop", "_id": "9"}}
+{"id": 9, "price": 3299.0, "skuName": "美的滚筒洗衣机 10kg 白色", "skuDesc": "变频 洗烘一体", "catalog3Id": 89, "skuDefaultImg": "/list/img/5a28b5c6Ndec5088f.jpg", "skuAttrValueList": [{"id": 1, "attrId": 9, "valueId": 19, "skuId": 9}]}
+{"index": {"_index": "shop", "_id": "10"}}
+{"id": 10, "price": 3799.0, "skuName": "美的滚筒洗衣机 12kg 银色", "skuDesc": "变频 洗烘一体", "catalog3Id": 89, "skuDefaultImg": "/list/img/5631ccdene8df5efb.jpg", "skuAttrValueList": [{"id": 1, "attrId": 9, "valueId": 19, "skuId": 10}]}
+{"index": {"_index": "shop", "_id": "11"}}
+{"id": 11, "price": 4499.0, "skuName": "OPPO Find X6 星空黑", "skuDesc": "哈苏影像 旗舰手机", "catalog3Id": 61, "skuDefaultImg": "/list/img/56b15fe9naae1551d.jpg", "skuAttrValueList": [{"id": 1, "attrId": 3, "valueId": 6, "skuId": 11}]}
+{"index": {"_index": "shop", "_id": "12"}}
+{"id": 12, "price": 4499.0, "skuName": "OPPO Find X6 飞泉绿", "skuDesc": "哈苏影像 旗舰手机", "catalog3Id": 61, "skuDefaultImg": "/list/img/57d11b6cn1fd1194d.jpg", "skuAttrValueList": [{"id": 1, "attrId": 4, "valueId": 9, "skuId": 12}, {"id": 2, "attrId": 3, "valueId": 6, "skuId": 12}]}
+{"index": {"_index": "shop", "_id": "13"}}
+{"id": 13, "price": 4299.0, "skuName": "海信曲面电视 65英寸", "skuDesc": "4K 曲面屏", "catalog3Id": 86, "skuDefaultImg": "/list/img/5825a5a6Nde8ecb75.jpg", "skuAttrValueList": [{"id": 1, "attrId": 1, "valueId": 1, "skuId": 13}]}
+{"index": {"_index": "shop", "_id": "14"}}
+{"id": 14, "price": 5299.0, "skuName": "海信曲面电视 75英寸", "skuDesc": "4K 曲面屏", "catalog3Id": 86, "skuDefaultImg": "/list/img/5919637an271a1301.jpg", "skuAttrValueList": [{"id": 1, "attrId": 2, "valueId": 4, "skuId": 14}, {"id": 2, "attrId": 1, "valueId": 1, "skuId": 14}]}
+{"index": {"_index": "shop", "_id": "15"}}
+{"id": 15, "price": 2899.0, "skuName": "格力壁挂空调 1.5匹", "skuDesc": "变频 冷暖", "catalog3Id": 87, "skuDefaultImg": "/list/img/5940944cNcd99ecd8.jpg", "skuAttrValueList": [{"id": 1, "attrId": 10, "valueId": 21, "skuId": 15}]}
+{"index": {"_index": "shop", "_id": "16"}}
+{"id": 16, "price": 3899.0, "skuName": "格力壁挂空调 2匹", "skuDesc": "变频 冷暖", "catalog3Id": 87, "skuDefaultImg": "/list/img/59bf36d4N29f9ce53.jpg", "skuAttrValueList": [{"id": 1, "attrId": 10, "valueId": 21, "skuId": 16}]}
+{"index": {"_index": "shop", "_id": "17"}}
+{"id": 17, "price": 6299.0, "skuName": "MateBook 14 i5 16G", "skuDesc": "2K触控屏 轻薄本", "catalog3Id": 285, "skuDefaultImg": "/list/img/59e4279anff3d63ac_1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 11, "valueId": 23, "skuId": 17}]}
+{"index": {"_index": "shop", "_id": "18"}}
+{"id": 18, "price": 7299.0, "skuName": "MateBook 14 i7 16G", "skuDesc": "2K触控屏 轻薄本", "catalog3Id": 285, "skuDefaultImg": "/list/img/5a1690ddN441b5dce.jpg", "skuAttrValueList": [{"id": 1, "attrId": 11, "valueId": 23, "skuId": 18}]}
+{"index": {"_index": "shop", "_id": "19"}}
+{"id": 19, "price": 3999.0, "skuName": "小米电视 75英寸 黑色", "skuDesc": "4K超高清 大屏", "catalog3Id": 86, "skuDefaultImg": "/list/img/5a33a2e0N9a04b4af.jpg", "skuAttrValueList": [{"id": 1, "attrId": 1, "valueId": 1, "skuId": 19}]}
+{"index": {"_index": "shop", "_id": "20"}}
+{"id": 20, "price": 4599.0, "skuName": "小米电视 75英寸 Pro", "skuDesc": "4K超高清 大屏", "catalog3Id": 86, "skuDefaultImg": "/list/img/563b33d4n6c59780c.jpg", "skuAttrValueList": [{"id": 1, "attrId": 2, "valueId": 4, "skuId": 20}, {"id": 2, "attrId": 1, "valueId": 1, "skuId": 20}]}
+{"index": {"_index": "shop", "_id": "21"}}
+{"id": 21, "price": 5999.0, "skuName": "TCL 75Q10G 75英寸 星空黑", "skuDesc": "量子点 4K 120Hz", "catalog3Id": 86, "skuDefaultImg": "/list/img/56fc94e0nc4581b2a.jpg", "skuAttrValueList": [{"id": 1, "attrId": 1, "valueId": 1, "skuId": 21}]}
+{"index": {"_index": "shop", "_id": "22"}}
+{"id": 22, "price": 4599.0, "skuName": "TCL 65Q10G 65英寸 星空黑", "skuDesc": "量子点 4K 120Hz", "catalog3Id": 86, "skuDefaultImg": "/list/img/57d11b9cNad700eeb.jpg", "skuAttrValueList": [{"id": 1, "attrId": 2, "valueId": 4, "skuId": 22}, {"id": 2, "attrId": 1, "valueId": 1, "skuId": 22}]}
+{"index": {"_index": "shop", "_id": "23"}}
+{"id": 23, "price": 7999.0, "skuName": "iPhone 15 Pro 256GB 原色钛金属", "skuDesc": "A17 Pro 芯片", "catalog3Id": 61, "skuDefaultImg": "/list/img/583ced0fn27e50577.jpg", "skuAttrValueList": [{"id": 1, "attrId": 3, "valueId": 6, "skuId": 23}]}
+{"index": {"_index": "shop", "_id": "24"}}
+{"id": 24, "price": 9999.0, "skuName": "iPhone 15 Pro 512GB 原色钛金属", "skuDesc": "A17 Pro 芯片", "catalog3Id": 61, "skuDefaultImg": "/list/img/591aa1abn602ebecf.jpg", "skuAttrValueList": [{"id": 1, "attrId": 4, "valueId": 9, "skuId": 24}, {"id": 2, "attrId": 3, "valueId": 6, "skuId": 24}]}
+{"index": {"_index": "shop", "_id": "25"}}
+{"id": 25, "price": 3999.0, "skuName": "vivo X100 12GB+256GB 星空黑", "skuDesc": "蔡司超级长焦", "catalog3Id": 61, "skuDefaultImg": "/list/img/598033b4nd6055897.jpg", "skuAttrValueList": [{"id": 1, "attrId": 3, "valueId": 6, "skuId": 25}]}
+{"index": {"_index": "shop", "_id": "26"}}
+{"id": 26, "price": 4699.0, "skuName": "vivo X100 16GB+512GB 极光蓝", "skuDesc": "蔡司超级长焦", "catalog3Id": 61, "skuDefaultImg": "/list/img/59bf3c47n91d65c73.jpg", "skuAttrValueList": [{"id": 1, "attrId": 4, "valueId": 9, "skuId": 26}, {"id": 2, "attrId": 3, "valueId": 6, "skuId": 26}]}
+{"index": {"_index": "shop", "_id": "27"}}
+{"id": 27, "price": 6499.0, "skuName": "西门子 502L 十字对开门 月光银", "skuDesc": "零度生物保鲜", "catalog3Id": 88, "skuDefaultImg": "/list/img/59e58a11Nc38676d5.jpg", "skuAttrValueList": [{"id": 1, "attrId": 6, "valueId": 13, "skuId": 27}]}
+{"index": {"_index": "shop", "_id": "28"}}
+{"id": 28, "price": 7499.0, "skuName": "西门子 602L 十字对开门 月光银", "skuDesc": "零度生物保鲜", "catalog3Id": 88, "skuDefaultImg": "/list/img/5a25ffc7N98b35d49.jpg", "skuAttrValueList": [{"id": 1, "attrId": 7, "valueId": 15, "skuId": 28}, {"id": 2, "attrId": 6, "valueId": 13, "skuId": 28}]}
+{"index": {"_index": "shop", "_id": "29"}}
+{"id": 29, "price": 3499.0, "skuName": "小天鹅 10kg 滚筒洗烘一体 白色", "skuDesc": "水魔方冷水洗", "catalog3Id": 89, "skuDefaultImg": "/list/img/5a3ca7d0N46b10a44.jpg", "skuAttrValueList": [{"id": 1, "attrId": 9, "valueId": 19, "skuId": 29}]}
+{"index": {"_index": "shop", "_id": "30"}}
+{"id": 30, "price": 4199.0, "skuName": "小天鹅 12kg 滚筒洗烘一体 白色", "skuDesc": "水魔方冷水洗", "catalog3Id": 89, "skuDefaultImg": "/list/img/563b3484n9ba68e13.jpg", "skuAttrValueList": [{"id": 1, "attrId": 9, "valueId": 19, "skuId": 30}]}
+{"index": {"_index": "shop", "_id": "31"}}
+{"id": 31, "price": 4299.0, "skuName": "美的 2匹 立柜式空调 白色", "skuDesc": "新一级能效 变频", "catalog3Id": 87, "skuDefaultImg": "/list/img/574d36dbn262ef26d.jpg", "skuAttrValueList": [{"id": 1, "attrId": 10, "valueId": 21, "skuId": 31}]}
+{"index": {"_index": "shop", "_id": "32"}}
+{"id": 32, "price": 5699.0, "skuName": "美的 3匹 立柜式空调 白色", "skuDesc": "新一级能效 变频", "catalog3Id": 87, "skuDefaultImg": "/list/img/57d11c33N5cd57490.jpg", "skuAttrValueList": [{"id": 1, "attrId": 10, "valueId": 21, "skuId": 32}]}
+{"index": {"_index": "shop", "_id": "33"}}
+{"id": 33, "price": 8999.0, "skuName": "XPS 13 i5-1340P 16G 512G", "skuDesc": "13.4英寸 4K OLED", "catalog3Id": 285, "skuDefaultImg": "/list/img/58cb5c42N1ce8b049.jpg", "skuAttrValueList": [{"id": 1, "attrId": 11, "valueId": 23, "skuId": 33}]}
+{"index": {"_index": "shop", "_id": "34"}}
+{"id": 34, "price": 10999.0, "skuName": "XPS 13 i7-1360P 16G 1T", "skuDesc": "13.4英寸 4K OLED", "catalog3Id": 285, "skuDefaultImg": "/list/img/593ba628n8794c6a6_1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 11, "valueId": 23, "skuId": 34}]}
+{"index": {"_index": "shop", "_id": "35"}}
+{"id": 35, "price": 10999.0, "skuName": "ROG 魔霸新锐 i7 RTX4060", "skuDesc": "16英寸 240Hz", "catalog3Id": 287, "skuDefaultImg": "/list/img/599a806bn9d829c1c.jpg", "skuAttrValueList": [{"id": 1, "attrId": 8, "valueId": 17, "skuId": 35}]}
+{"index": {"_index": "shop", "_id": "36"}}
+{"id": 36, "price": 13999.0, "skuName": "ROG 魔霸新锐 i9 RTX4070", "skuDesc": "16英寸 240Hz", "catalog3Id": 287, "skuDefaultImg": "/list/img/59c493a7N3f9b9c85.jpg", "skuAttrValueList": [{"id": 1, "attrId": 8, "valueId": 17, "skuId": 36}]}
+{"index": {"_index": "shop", "_id": "37"}}
+{"id": 37, "price": 899.0, "skuName": "漫步者 NeoBuds Pro 2 星空黑", "skuDesc": "LDAC 自适应降噪", "catalog3Id": 69, "skuDefaultImg": "/list/img/5a02bde7N7d4453b1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 12, "valueId": 25, "skuId": 37}]}
+{"index": {"_index": "shop", "_id": "38"}}
+{"id": 38, "price": 899.0, "skuName": "漫步者 NeoBuds Pro 2 月光银", "skuDesc": "LDAC 自适应降噪", "catalog3Id": 69, "skuDefaultImg": "/list/img/5a28b5a1n8a5c095f.jpg", "skuAttrValueList": [{"id": 1, "attrId": 12, "valueId": 25, "skuId": 38}]}
+{"index": {"_index": "shop", "_id": "39"}}
+{"id": 39, "price": 2299.0, "skuName": "索尼 WH-1000XM5 星空黑", "skuDesc": "30小时续航 降噪", "catalog3Id": 69, "skuDefaultImg": "/list/img/542d0798n19d42ce3_1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 12, "valueId": 25, "skuId": 39}]}
+{"index": {"_index": "shop", "_id": "40"}}
+{"id": 40, "price": 2299.0, "skuName": "索尼 WH-1000XM5 月光银", "skuDesc": "30小时续航 降噪", "catalog3Id": 69, "skuDefaultImg": "/list/img/56a855a3ne38ee719.jpg", "skuAttrValueList": [{"id": 1, "attrId": 12, "valueId": 25, "skuId": 40}]}
+{"index": {"_index": "shop", "_id": "41"}}
+{"id": 41, "price": 499.0, "skuName": "苏泊尔 3L IH 电饭煲", "skuDesc": "球釜内胆 柴火饭", "catalog3Id": 107, "skuDefaultImg": "/list/img/57d0d400nfd249af4_1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 13, "valueId": 27, "skuId": 41}]}
+{"index": {"_index": "shop", "_id": "42"}}
+{"id": 42, "price": 599.0, "skuName": "苏泊尔 4L IH 电饭煲", "skuDesc": "球釜内胆 柴火饭", "catalog3Id": 107, "skuDefaultImg": "/list/img/57fdf4b8n6e95624d.jpg", "skuAttrValueList": [{"id": 1, "attrId": 13, "valueId": 27, "skuId": 42}]}
+{"index": {"_index": "shop", "_id": "43"}}
+{"id": 43, "price": 199.0, "skuName": "碎花雪纺连衣裙 M 红色", "skuDesc": "收腰 A字裙摆", "catalog3Id": 492, "skuDefaultImg": "/list/img/58f74d5an23fc1dff.jpg", "skuAttrValueList": [{"id": 1, "attrId": 14, "valueId": 30, "skuId": 43}]}
+{"index": {"_index": "shop", "_id": "44"}}
+{"id": 44, "price": 199.0, "skuName": "碎花雪纺连衣裙 L 蓝色", "skuDesc": "收腰 A字裙摆", "catalog3Id": 492, "skuDefaultImg": "/list/img/593e4de0n5ff878a4_1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 15, "valueId": 32, "skuId": 44}, {"id": 2, "attrId": 14, "valueId": 30, "skuId": 44}]}
+{"index": {"_index": "shop", "_id": "45"}}
+{"id": 45, "price": 599.0, "skuName": "真丝吊带连衣裙 S 黑色", "skuDesc": "100%桑蚕丝", "catalog3Id": 492, "skuDefaultImg": "/list/img/59bf35ffN5802ea0b.jpg", "skuAttrValueList": [{"id": 1, "attrId": 14, "valueId": 30, "skuId": 45}]}
+{"index": {"_index": "shop", "_id": "46"}}
+{"id": 46, "price": 599.0, "skuName": "真丝吊带连衣裙 M 黑色", "skuDesc": "100%桑蚕丝", "catalog3Id": 492, "skuDefaultImg": "/list/img/59e4279anff3d63ac.jpg", "skuAttrValueList": [{"id": 1, "attrId": 15, "valueId": 32, "skuId": 46}, {"id": 2, "attrId": 14, "valueId": 30, "skuId": 46}]}
+{"index": {"_index": "shop", "_id": "47"}}
+{"id": 47, "price": 89.0, "skuName": "纯棉宽松短袖 T恤 M 白色", "skuDesc": "200g 精梳棉", "catalog3Id": 486, "skuDefaultImg": "/list/img/5a122dbeN044ebf19.jpg", "skuAttrValueList": [{"id": 1, "attrId": 16, "valueId": 36, "skuId": 47}]}
+{"index": {"_index": "shop", "_id": "48"}}
+{"id": 48, "price": 89.0, "skuName": "纯棉宽松短袖 T恤 L 白色", "skuDesc": "200g 精梳棉", "catalog3Id": 486, "skuDefaultImg": "/list/img/5a31f5e4N284ce5e1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 16, "valueId": 36, "skuId": 48}]}
+{"index": {"_index": "shop", "_id": "49"}}
+{"id": 49, "price": 329.0, "skuName": "章丘手工铁锅 30cm", "skuDesc": "锻打熟铁 无涂层", "catalog3Id": 371, "skuDefaultImg": "/list/img/5631cd12n7548352d.jpg", "skuAttrValueList": [{"id": 1, "attrId": 17, "valueId": 38, "skuId": 49}]}
+{"index": {"_index": "shop", "_id": "50"}}
+{"id": 50, "price": 359.0, "skuName": "章丘手工铁锅 32cm", "skuDesc": "锻打熟铁 无涂层", "catalog3Id": 371, "skuDefaultImg": "/list/img/56b2f385n8e4eb051.jpg", "skuAttrValueList": [{"id": 1, "attrId": 18, "valueId": 40, "skuId": 50}, {"id": 2, "attrId": 17, "valueId": 38, "skuId": 50}]}
+{"index": {"_index": "shop", "_id": "51"}}
+{"id": 51, "price": 169.0, "skuName": "麦饭石不粘炒锅 30cm", "skuDesc": "麦饭石涂层", "catalog3Id": 371, "skuDefaultImg": "/list/img/57d11b6cn1fd1194d_1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 17, "valueId": 38, "skuId": 51}]}
+{"index": {"_index": "shop", "_id": "52"}}
+{"id": 52, "price": 189.0, "skuName": "麦饭石不粘炒锅 32cm", "skuDesc": "麦饭石涂层", "catalog3Id": 371, "skuDefaultImg": "/list/img/5836e479n88a98abb.jpg", "skuAttrValueList": [{"id": 1, "attrId": 18, "valueId": 40, "skuId": 52}, {"id": 2, "attrId": 17, "valueId": 38, "skuId": 52}]}
+{"index": {"_index": "shop", "_id": "53"}}
+{"id": 53, "price": 79.0, "skuName": "玻尿酸补水面膜 10片装", "skuDesc": "三重玻尿酸", "catalog3Id": 426, "skuDefaultImg": "/list/img/5919637an271a1301_1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 19, "valueId": 42, "skuId": 53}]}
+{"index": {"_index": "shop", "_id": "54"}}
+{"id": 54, "price": 139.0, "skuName": "玻尿酸补水面膜 20片装", "skuDesc": "三重玻尿酸", "catalog3Id": 426, "skuDefaultImg": "/list/img/59788619Nc97bcfcc.jpg", "skuAttrValueList": [{"id": 1, "attrId": 19, "valueId": 42, "skuId": 54}]}
+{"index": {"_index": "shop", "_id": "55"}}
+{"id": 55, "price": 129.0, "skuName": "每日坚果 30包 原味", "skuDesc": "6种坚果+3种果干", "catalog3Id": 797, "skuDefaultImg": "/list/img/59bf38e4N886f54b1.jpg", "skuAttrValueList": [{"id": 1, "attrId": 20, "valueId": 44, "skuId": 55}]}
+{"index": {"_index": "shop", "_id": "56"}}
+{"id": 56, "price": 129.0, "skuName": "每日坚果 30包 盐焗", "skuDesc": "6种坚果+3种果干", "catalog3Id": 797, "skuDefaultImg": "/list/img/59e42830N9da56c41.jpg", "skuAttrValueList": [{"id": 1, "attrId": 20, "valueId": 44, "skuId": 56}]}
+{"index": {"_index": "shop", "_id": "57"}}
+{"id": 57, "price": 89.0, "skuName": "挂耳咖啡 20包 原味", "skuDesc": "中度烘焙", "catalog3Id": 812, "skuDefaultImg": "/list/img/5a25fd03Ne4d0510c.jpg", "skuAttrValueList": [{"id": 1, "attrId": 21, "valueId": 46, "skuId": 57}]}
+{"index": {"_index": "shop", "_id": "58"}}
+{"id": 58, "price": 99.0, "skuName": "挂耳咖啡 20包 拿铁", "skuDesc": "中度烘焙", "catalog3Id": 812, "skuDefaultImg": "/list/img/5a3b6de2N8d7471cc.jpg", "skuAttrValueList": [{"id": 1, "attrId": 21, "valueId": 46, "skuId": 58}]}
+{"index": {"_index": "shop", "_id": "59"}}
+{"id": 59, "price": 399.0, "skuName": "格兰仕 20L 机械版微波炉", "skuDesc": "平板底盘", "catalog3Id": 111, "skuDefaultImg": "/list/img/563b33ffn9c288c6c.jpg", "skuAttrValueList": [{"id": 1, "attrId": 22, "valueId": 48, "skuId": 59}]}
+{"index": {"_index": "shop", "_id": "60"}}
+{"id": 60, "price": 599.0, "skuName": "格兰仕 23L 智能微波炉", "skuDesc": "光波炉 智能菜单", "catalog3Id": 111, "skuDefaultImg": "/list/img/5716e2c4nc925baf3.jpg", "skuAttrValueList": [{"id": 1, "attrId": 22, "valueId": 48, "skuId": 60}]}
