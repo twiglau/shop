@@ -142,14 +142,18 @@ return cartItems.stream()
 
 ## 9. 已知限制与处理方案
 
-| 点 | 现状 | 处理方式 |
-| --- | --- | --- |
-| 9.1 过期时间 | `cart:{key}` 与 `:sorted` 均未设 TTL | 每次写操作后滑动刷新 30 天 TTL，与 `user-key` cookie 对齐 |
-| 9.2 合并原子性 | `mergeTempCart` 多次 `hget`/`hset`/`lpush`/`del`，非原子 | 加分布式锁 + Lua 原子释放，配合「合并后删临时车」保证幂等 |
-| 9.3 持久化与降级 | Docker Redis 未显式开 AOF；`RedisUtils` 异常时静默返回 false | 开启 AOF 持久化；补显式失败提示 + 超时与熔断降级 |
-| 大 key | 单用户购物车条目有限，风险低 | 如需支持超大购物车，可限制单车上限 |
+| 点 | 原问题 | 处理方式 | 当前状态 |
+| --- | --- | --- | --- |
+| 9.1 过期时间 | `cart:{key}` 与 `:sorted` 均未设 TTL | 每次写操作后滑动刷新 30 天 TTL，与 `user-key` cookie 对齐 | 已实现 |
+| 9.2 合并原子性 | `mergeTempCart` 多次 `hget`/`hset`/`lpush`/`del`，非原子 | 加分布式锁 + Lua 原子释放，配合「合并后删临时车」保证幂等 | 已实现 |
+| 9.3 持久化与降级 | Docker Redis 未显式开 AOF；`RedisUtils` 异常时静默返回 false | 开启 AOF 持久化（已实现）；显式失败提示 + 超时与熔断降级（待做） | 部分实现 |
+| 大 key | 单用户购物车条目有限，风险低 | 如需支持超大购物车，可限制单车上限 | 仅建议 |
+
+> 已落地项验证于 2026-12-30：TTL 均为 2592000 秒；4 并发合并后数量只叠加一次且锁已释放；AOF 开启后重启 Redis 购物车数据不丢。
 
 ### 9.1 给购物车 key 设 TTL（滑动过期）
+
+> **当前状态：已实现**——见 `ProductCartServiceImpl.refreshCartTtl()`。
 
 **问题根因**：`hset` / `lpush` 只写数据不设过期时间，长期不访问的购物车会永久留在 Redis，累积成僵尸车。
 
@@ -195,6 +199,8 @@ redis-cli ttl cart:1:sorted    # 约 2592000 秒
 ---
 
 ### 9.2 保证临时车合并的原子性与幂等
+
+> **当前状态：已实现**——见 `ProductCartServiceImpl.mergeTempCart()` / `doMergeTempCart()`；另增加了 `userKey` 判空，避免 Feign 结算调用时误操作 `cart:null`。
 
 **问题根因**：`mergeTempCart` 由多次 `hget` / `hset` / `lrem` / `lpush` / `del` 组成，不是原子事务。若同一用户并发发起两次 `/shop/cart/index`，两个请求可能都读到未删除的临时车，导致数量被叠加两次。
 
@@ -244,6 +250,8 @@ redis-cli exists cart:merge:<userId>:<userKey>   # 应为 0（锁已释放）
 ---
 
 ### 9.3 Redis 持久化与故障降级
+
+> **当前状态：AOF 持久化已实现**（`deploy/infra/docker-compose.yml`）；显式失败提示与超时/熔断降级待做。
 
 **问题根因**：
 - `deploy/infra/docker-compose.yml` 中 Redis 服务已挂载 `redis-data:/data`，但未显式开启 AOF，默认只做 RDB 快照，容器异常重启时可能丢失最近一次快照之后的写入；
