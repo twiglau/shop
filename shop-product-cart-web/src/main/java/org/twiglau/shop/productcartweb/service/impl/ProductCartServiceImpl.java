@@ -1,7 +1,9 @@
 package org.twiglau.shop.productcartweb.service.impl;
 
 import com.google.gson.Gson;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.beans.BeanUtils;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -12,6 +14,7 @@ import org.twiglau.shop.common.utils.RedisUtils;
 import org.twiglau.shop.common.vo.Cart;
 import org.twiglau.shop.common.vo.CartItem;
 import org.twiglau.shop.common.vo.UserInfo;
+import org.twiglau.shop.productcartweb.exception.CartServiceUnavailableException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -41,15 +44,32 @@ public class ProductCartServiceImpl implements IProductCartService {
 
     private final SKUClient skuClient;
     private final RedisUtils redisUtils;
+    private final StringRedisTemplate stringRedisTemplate;
     private final Gson gson = new Gson();
 
-    public ProductCartServiceImpl(SKUClient skuClient, RedisUtils redisUtils) {
+    public ProductCartServiceImpl(SKUClient skuClient, RedisUtils redisUtils,
+                                  StringRedisTemplate stringRedisTemplate) {
         this.skuClient = skuClient;
         this.redisUtils = redisUtils;
+        this.stringRedisTemplate = stringRedisTemplate;
+    }
+
+    /**
+     * Redis 探活：RedisUtils 内部吞掉异常并返回 false/null，无法区分「无数据」与「服务不可用」。
+     * 这里直接用 StringRedisTemplate 发一次轻量命令，让连接失败/超时显式抛出，触发熔断与友好提示。
+     */
+    private void assertRedisAvailable() {
+        try {
+            stringRedisTemplate.hasKey("cart:health");
+        } catch (Exception e) {
+            throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试", e);
+        }
     }
 
     @Override
+    @CircuitBreaker(name = "cartRedis")
     public CartItem addToCart(UserInfo userInfo, Long skuId, Integer num) {
+        assertRedisAvailable();
         if (skuId == null) {
             throw new IllegalArgumentException("skuId 不能为空");
         }
@@ -77,14 +97,22 @@ public class ProductCartServiceImpl implements IProductCartService {
             redisUtils.lrem(sortedKey(cartKey), field);
         }
 
-        redisUtils.hset(cartKey, field, gson.toJson(cartItem));
-        redisUtils.lpush(sortedKey(cartKey), field);
+        if (!redisUtils.hset(cartKey, field, gson.toJson(cartItem))
+                || !redisUtils.lpush(sortedKey(cartKey), field)) {
+            throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试");
+        }
         refreshCartTtl(cartKey);
         return cartItem;
     }
 
     @Override
+    @CircuitBreaker(name = "cartRedis")
     public Cart getUserCart(UserInfo userInfo) {
+        return doGetUserCart(userInfo);
+    }
+
+    private Cart doGetUserCart(UserInfo userInfo) {
+        assertRedisAvailable();
         String cartKey = cartKey(userInfo);
 
         // 登录用户：先把临时车合并到登录车（幂等，合并完立即删除临时车）
@@ -171,22 +199,28 @@ public class ProductCartServiceImpl implements IProductCartService {
     }
 
     @Override
+    @CircuitBreaker(name = "cartRedis")
     public void checkCartItem(UserInfo userInfo, Long skuId, Integer check) {
+        assertRedisAvailable();
         CartItem cartItem = getCartItemBySkuId(cartKey(userInfo), skuId);
         if (cartItem == null) {
             return;
         }
         cartItem.setCheck(check != null && check == 1);
         String cartKey = cartKey(userInfo);
-        redisUtils.hset(cartKey, skuId.toString(), gson.toJson(cartItem));
+        if (!redisUtils.hset(cartKey, skuId.toString(), gson.toJson(cartItem))) {
+            throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试");
+        }
         refreshCartTtl(cartKey);
     }
 
     @Override
+    @CircuitBreaker(name = "cartRedis")
     public void changeCartItemNumber(UserInfo userInfo, Long skuId, Integer number) {
+        assertRedisAvailable();
         String cartKey = cartKey(userInfo);
         if (number == null || number <= 0) {
-            deleteCartItemBySkuId(userInfo, skuId);
+            doDeleteCartItemBySkuId(userInfo, skuId);
             return;
         }
         CartItem cartItem = getCartItemBySkuId(cartKey, skuId);
@@ -194,12 +228,20 @@ public class ProductCartServiceImpl implements IProductCartService {
             return;
         }
         cartItem.setNumber(number);
-        redisUtils.hset(cartKey, skuId.toString(), gson.toJson(cartItem));
+        if (!redisUtils.hset(cartKey, skuId.toString(), gson.toJson(cartItem))) {
+            throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试");
+        }
         refreshCartTtl(cartKey);
     }
 
     @Override
+    @CircuitBreaker(name = "cartRedis")
     public void deleteCartItemBySkuId(UserInfo userInfo, Long skuId) {
+        doDeleteCartItemBySkuId(userInfo, skuId);
+    }
+
+    private void doDeleteCartItemBySkuId(UserInfo userInfo, Long skuId) {
+        assertRedisAvailable();
         String cartKey = cartKey(userInfo);
         redisUtils.hdel(cartKey, skuId.toString());
         redisUtils.lrem(sortedKey(cartKey), skuId.toString());
@@ -207,8 +249,9 @@ public class ProductCartServiceImpl implements IProductCartService {
     }
 
     @Override
+    @CircuitBreaker(name = "cartRedis")
     public List<CartItem> getCheckedCartItems(UserInfo userInfo) {
-        List<CartItem> cartItems = getUserCart(userInfo).getCartItems();
+        List<CartItem> cartItems = doGetUserCart(userInfo).getCartItems();
         if (CollectionUtils.isEmpty(cartItems)) {
             return Collections.emptyList();
         }
@@ -266,4 +309,5 @@ public class ProductCartServiceImpl implements IProductCartService {
         }
         return items;
     }
+
 }
