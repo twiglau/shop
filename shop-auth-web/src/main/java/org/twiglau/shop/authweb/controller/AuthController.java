@@ -18,9 +18,6 @@ import org.twiglau.shop.common.utils.RedisUtils;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import java.io.UnsupportedEncodingException;
-import java.net.URLDecoder;
-import java.net.URLEncoder;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -60,19 +57,30 @@ public class AuthController {
 
     /** 登录页：把回跳地址编码后放进隐藏表单域 */
     @GetMapping("/login")
-    public String login(String returnURL, Model model) throws UnsupportedEncodingException {
-        if (StringUtils.hasText(returnURL)) {
-            model.addAttribute("returnURL", URLEncoder.encode(returnURL, "UTF-8"));
-        }
+    public String login(String returnURL, Model model) {
+        // Spring 已对 query 参数解码一次，这里原样放入隐藏域（Thymeleaf 自动 HTML 转义）
+        model.addAttribute("returnURL", returnURL);
         return "login";
     }
 
-    /** 登录提交：校验用户名密码，成功后写 token 并回跳 */
+    /** 登录提交：校验用户名密码，成功后写 token 并回跳；失败带回错误提示与已填用户名 */
     @PostMapping("/auth")
-    public String auth(Member member, String returnURL,
-                       HttpServletRequest request, HttpServletResponse response) throws UnsupportedEncodingException {
+    public String auth(Member member, String returnURL, Model model,
+                       HttpServletRequest request, HttpServletResponse response) {
+        if (!StringUtils.hasText(member.getUsername()) || !StringUtils.hasText(member.getPassword())) {
+            model.addAttribute("errorMsg", "请输入账户名和密码");
+            model.addAttribute("username", member.getUsername());
+            // 失败时原样回填，保证重试成功后回跳地址不变
+            model.addAttribute("returnURL", returnURL);
+            return "login";
+        }
+
         Member loginMember = memberClient.findByUsernameAndPwd(member);
         if (loginMember == null) {
+            model.addAttribute("errorMsg", "用户名或密码错误");
+            model.addAttribute("username", member.getUsername());
+            // 失败时原样回填，保证重试成功后回跳地址不变
+            model.addAttribute("returnURL", returnURL);
             return "login";
         }
 
@@ -84,9 +92,9 @@ public class AuthController {
         cookieUtils.setCookie(request, response, "token", jwtToken, (int) tokenTtlSeconds, true);
         redisUtils.set("user:" + loginMember.getId() + ":token", jwtToken, tokenTtlSeconds, TimeUnit.SECONDS);
 
-        // 表单里的 returnURL 经过 login() 编码 + 表单提交编码，这里解码一次得到原始地址
+        // 表单提交后 Spring 已解码一次，这里直接回跳原始地址
         if (StringUtils.hasText(returnURL)) {
-            return "redirect:" + URLDecoder.decode(returnURL, "UTF-8");
+            return "redirect:" + returnURL;
         }
         return "redirect:" + baseUrl + "/shop/index";
     }
