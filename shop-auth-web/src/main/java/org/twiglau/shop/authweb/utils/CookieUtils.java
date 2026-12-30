@@ -31,4 +31,12 @@ public class CookieUtils {
         cookie.setPath("/");
         response.addCookie(cookie);
     }
+
+    /** 删除 cookie：同名同 path，maxAge=0 让浏览器立即失效 */
+    public void removeCookie(HttpServletRequest request, HttpServletResponse response, String cookieName) {
+        Cookie cookie = new Cookie(cookieName, "");
+        cookie.setPath("/");
+        cookie.setMaxAge(0);
+        response.addCookie(cookie);
+    }
 }

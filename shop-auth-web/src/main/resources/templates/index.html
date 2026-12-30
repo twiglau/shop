@@ -96,8 +96,11 @@
   					</b>
         <ul>
           <li>
-            <a th:if="${#strings.isEmpty(username)}" th:href="'/shop/login'">你好，请登录</a>
-            <a th:if="${not #strings.isEmpty(username)}" href="#" th:text="'你好,'+${username}"></a>
+            <a th:if="${member == null}" th:href="'/shop/login'">你好，请登录</a>
+            <a th:if="${member != null}" href="/shop/index" th:text="'你好,' + (${#strings.isEmpty(member.nickname)} ? ${member.username} : ${member.nickname})"></a>
+          </li>
+          <li th:if="${member != null}">
+            <a href="/shop/logout">退出</a>
           </li>
           <li>
             <a href="/注册页面\index.html" class="li_2">免费注册</a>
@@ -299,11 +302,18 @@
               <div class="user_info_tou">
                 <a href="#"><img class="" src="/index/img/touxiang.png"></a>
               </div>
-              <div class="user_info_show">
+              <div class="user_info_show" th:if="${member == null}">
                 <p class="">Hi, 欢迎来到!</p>
                 <p>
-                  <a href="#" class="">登录</a>
-                  <a href="#" class="">注册</a>
+                  <a href="/shop/login" class="">登录</a>
+                  <a href="/注册页面\index.html" class="">注册</a>
+                </p>
+              </div>
+              <div class="user_info_show" th:if="${member != null}">
+                <p class="" th:text="'Hi,' + ${#strings.isEmpty(member.nickname) ? member.username : member.nickname}"></p>
+                <p>
+                  <span th:text="'积分 ' + ${member.integration == null ? 0 : member.integration}"></span>
+                  <span th:text="'成长值 ' + ${member.growth == null ? 0 : member.growth}" style="margin-left: 8px;"></span>
                 </p>
               </div>
             </div>

@@ -1,5 +1,7 @@
 package org.twiglau.shop.authweb.controller;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -21,7 +23,6 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -32,6 +33,8 @@ import java.util.concurrent.TimeUnit;
 @Controller
 @RequestMapping("/shop")
 public class AuthController {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     private final MemberClient memberClient;
     private final CookieUtils cookieUtils;
@@ -88,10 +91,41 @@ public class AuthController {
         return "redirect:" + baseUrl + "/shop/index";
     }
 
-    /** 首页：username 由网关校验 token 后注入请求头 */
+    /** 首页：网关校验 token 后注入 userId/username，此处按 userId 查库拿完整会员基本信息 */
     @GetMapping("/index")
-    public String index(@RequestHeader Map<String, String> headers, Model model) {
-        model.addAttribute("username", headers.get("username"));
+    public String index(@RequestHeader(value = "username", required = false) String username,
+                        @RequestHeader(value = "userId", required = false) String userId,
+                        Model model) {
+        Member member = null;
+
+        if (StringUtils.hasText(userId)) {
+            try {
+                member = memberClient.findById(Long.valueOf(userId));
+            } catch (Exception e) {
+                // 用户已删除或 user-provider 暂不可用：按未登录态渲染，不让首页 500
+                log.warn("查询会员信息失败, userId={}", userId, e);
+                member = null;
+            }
+        }
+        log.debug("index 请求: userId={}, username={}, member={}", userId, username, member);
+
+        model.addAttribute("member", member);
+        model.addAttribute("username", member != null ? member.getUsername() : username);
         return "index";
+    }
+
+    /** 退出登录：清 cookie 与 Redis token，回到首页未登录态 */
+    @GetMapping("/logout")
+    public String logout(@RequestHeader(value = "userId", required = false) String userId,
+                         HttpServletRequest request, HttpServletResponse response) {
+        if (StringUtils.hasText(userId)) {
+            try {
+                redisUtils.del("user:" + Long.valueOf(userId) + ":token");
+            } catch (Exception ignored) {
+                // userId 非法或 Redis 异常时仍继续清理浏览器 cookie
+            }
+        }
+        cookieUtils.removeCookie(request, response, "token");
+        return "redirect:" + baseUrl + "/shop/index";
     }
 }

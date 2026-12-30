@@ -11,7 +11,7 @@ spring:
         - id: shop-auth-web
           uri: lb://shop-auth-web
           predicates:
-            - Path=/shop/auth,/shop/login,/shop/index
+            - Path=/shop/auth,/shop/login,/shop/index,/shop/logout
 
         # 商品详情页
         - id: shop-product-detail-web
