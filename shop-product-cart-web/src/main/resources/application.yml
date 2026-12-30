@@ -10,10 +10,33 @@ spring:
     host: ${REDIS_HOST:127.0.0.1}
     port: ${REDIS_PORT:6379}
     password: ${REDIS_PASSWORD:}
+    # 超时与连接池：Redis 卡顿时快速失败，避免请求长时间挂起
+    timeout: ${REDIS_TIMEOUT:2s}
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+        max-wait: 1s
   cloud:
     loadbalancer:
       cache:
         ttl: 5s
+
+# 购物车 Redis 熔断降级：连续失败达到阈值后 OPEN 快速降级，恢复后半开探测自动闭合
+resilience4j:
+  circuitbreaker:
+    instances:
+      cartRedis:
+        # 参数错误、商品不存在等业务异常不计入熔断，也不触发降级
+        ignoreExceptions:
+          - java.lang.IllegalArgumentException
+        failureRateThreshold: 50
+        minimumNumberOfCalls: 5
+        slidingWindowSize: 10
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
 
 # 页面跨模块跳转用的网关基地址
 shop:

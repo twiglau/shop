@@ -35,6 +35,21 @@
             <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
 
+        <!-- Redis 超时与熔断降级：Lettuce 连接池 + Resilience4j（适配 Spring Boot 2.7） -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-pool2</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-spring-boot2</artifactId>
+            <version>1.7.0</version>
+        </dependency>
+
         <!-- 公共模块：RedisUtils / RedisConfig / Cart、CartItem、UserInfo / SKUClient -->
         <dependency>
             <groupId>org.twiglau</groupId>
