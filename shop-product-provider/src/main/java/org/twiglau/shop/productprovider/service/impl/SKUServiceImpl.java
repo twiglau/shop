@@ -4,7 +4,10 @@ import com.google.gson.Gson;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.twiglau.shop.common.exception.LockStockException;
+import org.twiglau.shop.common.mapper.BaseCatalog2Mapper;
+import org.twiglau.shop.common.mapper.BaseCatalog3Mapper;
 import org.twiglau.shop.common.mapper.SkuAttrValueMapper;
 import org.twiglau.shop.common.mapper.SkuImageMapper;
 import org.twiglau.shop.common.mapper.SkuInfoMapper;
@@ -41,6 +44,8 @@ public class SKUServiceImpl implements ISKUService {
     private final WareSkuCustomMapper wareSkuCustomMapper;
     private final WareOrderTaskMapper wareOrderTaskMapper;
     private final WareOrderTaskDetailMapper wareOrderTaskDetailMapper;
+    private final BaseCatalog2Mapper baseCatalog2Mapper;
+    private final BaseCatalog3Mapper baseCatalog3Mapper;
     private final RedisUtils redisUtils;
 
     @Override
@@ -238,6 +243,71 @@ public class SKUServiceImpl implements ISKUService {
                 attrValuesBySkuId.getOrDefault(skuInfo.getId(), Collections.emptyList())));
 
         return skuInfoList;
+    }
+
+    @Override
+    public List<SkuInfo> findHomeSkuList(int limit) {
+        int size = limit <= 0 ? 12 : limit;
+        SkuInfoExample infoExample = new SkuInfoExample();
+        infoExample.setOrderByClause("id asc");
+        List<SkuInfo> all = skuInfoMapper.selectByExample(infoExample);
+        return all.size() > size ? all.subList(0, size) : all;
+    }
+
+    @Override
+    public List<SkuInfo> searchSku(String keyword, Integer catalog1Id, Integer catalog2Id, Long catalog3Id) {
+        SkuInfoExample infoExample = new SkuInfoExample();
+        SkuInfoExample.Criteria criteria = infoExample.createCriteria();
+
+        if (StringUtils.hasText(keyword)) {
+            criteria.andSkuNameLike("%" + keyword.trim() + "%");
+        }
+
+        // 分类条件逐级下钻成 catalog3Id 集合；都没传时按全量商品处理
+        List<Long> catalog3Ids = resolveCatalog3Ids(catalog1Id, catalog2Id, catalog3Id);
+        if (catalog3Ids != null) {
+            if (catalog3Ids.isEmpty()) {
+                return Collections.emptyList();
+            }
+            criteria.andCatalog3IdIn(catalog3Ids);
+        }
+
+        infoExample.setOrderByClause("id asc");
+        return skuInfoMapper.selectByExample(infoExample);
+    }
+
+    /**
+     * 把页面传入的一/二/三级分类解析为三级分类 id 集合。
+     * 返回 null 表示没有任何分类条件（不限分类）；空集合表示选中的分类下没有三级分类。
+     */
+    private List<Long> resolveCatalog3Ids(Integer catalog1Id, Integer catalog2Id, Long catalog3Id) {
+        if (catalog3Id != null) {
+            return Collections.singletonList(catalog3Id);
+        }
+        if (catalog2Id != null) {
+            BaseCatalog3Example catalog3Example = new BaseCatalog3Example();
+            catalog3Example.createCriteria().andCatalog2IdEqualTo(catalog2Id.longValue());
+            return baseCatalog3Mapper.selectByExample(catalog3Example).stream()
+                    .map(BaseCatalog3::getId)
+                    .collect(Collectors.toList());
+        }
+        if (catalog1Id != null) {
+            BaseCatalog2Example catalog2Example = new BaseCatalog2Example();
+            catalog2Example.createCriteria().andCatalog1IdEqualTo(catalog1Id);
+            List<Long> catalog2Ids = baseCatalog2Mapper.selectByExample(catalog2Example).stream()
+                    .map(BaseCatalog2::getId)
+                    .map(Integer::longValue)
+                    .collect(Collectors.toList());
+            if (catalog2Ids.isEmpty()) {
+                return Collections.emptyList();
+            }
+            BaseCatalog3Example catalog3Example = new BaseCatalog3Example();
+            catalog3Example.createCriteria().andCatalog2IdIn(catalog2Ids);
+            return baseCatalog3Mapper.selectByExample(catalog3Example).stream()
+                    .map(BaseCatalog3::getId)
+                    .collect(Collectors.toList());
+        }
+        return null;
     }
 
     @Override

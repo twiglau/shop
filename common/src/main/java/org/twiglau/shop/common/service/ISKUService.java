@@ -38,6 +38,16 @@ public interface ISKUService {
     List<SkuInfo> findAll(Long catalog3Id);
 
     /**
+     * 首页推荐商品：按 id 升序取前 limit 个 SKU
+     */
+    List<SkuInfo> findHomeSkuList(int limit);
+
+    /**
+     * 列表页商品查询：支持关键词模糊匹配与一/二/三级分类筛选，条件都可选
+     */
+    List<SkuInfo> searchSku(String keyword, Integer catalog1Id, Integer catalog2Id, Long catalog3Id);
+
+    /**
      * 根据销售属性值组合反查 skuId
      *
      * @param spuId            商品 id，传了可以只在该商品的 sku 范围内匹配；可为 null

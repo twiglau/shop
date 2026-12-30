@@ -39,6 +39,21 @@ public class SKUController {
         return skuService.findAll(catalog3Id);
     }
 
+    /** 首页推荐商品：按 id 升序取前 limit 个 SKU */
+    @GetMapping("/homeSkuList")
+    public List<SkuInfo> homeSkuList(@RequestParam(value = "limit", defaultValue = "12") Integer limit) {
+        return skuService.findHomeSkuList(limit);
+    }
+
+    /** 列表页商品查询：关键词与分类筛选条件均可选 */
+    @GetMapping("/searchSku")
+    public List<SkuInfo> searchSku(@RequestParam(value = "keyword", required = false) String keyword,
+                                   @RequestParam(value = "catalog1Id", required = false) Integer catalog1Id,
+                                   @RequestParam(value = "catalog2Id", required = false) Integer catalog2Id,
+                                   @RequestParam(value = "catalog3Id", required = false) Long catalog3Id) {
+        return skuService.searchSku(keyword, catalog1Id, catalog2Id, catalog3Id);
+    }
+
     /**
      * 按销售属性值组合反查 skuId，例如 ?spuId=6&saleAttrValueIds=13,12
      * 属性值顺序不限，服务内部会排序；spuId 可选，传了能缩小查询范围

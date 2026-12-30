@@ -32,6 +32,17 @@ public interface SKUClient {
     @GetMapping("/shop/product/findAll")
     List<SkuInfo> findAll(@RequestParam("catalog3Id") Long catalog3Id);
 
+    /** 首页推荐商品：按 id 升序取前 limit 个 SKU */
+    @GetMapping("/shop/product/homeSkuList")
+    List<SkuInfo> findHomeSkuList(@RequestParam("limit") Integer limit);
+
+    /** 列表页商品查询：关键词与分类筛选条件均可选 */
+    @GetMapping("/shop/product/searchSku")
+    List<SkuInfo> searchSku(@RequestParam(value = "keyword", required = false) String keyword,
+                            @RequestParam(value = "catalog1Id", required = false) Integer catalog1Id,
+                            @RequestParam(value = "catalog2Id", required = false) Integer catalog2Id,
+                            @RequestParam(value = "catalog3Id", required = false) Long catalog3Id);
+
     @GetMapping("/shop/product/findSkuSaleAttrValuesBySpuId")
     Map<String, Long> findSkuSaleAttrValuesBySpuId(@RequestParam("spuId") Long spuId);
 
