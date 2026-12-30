@@ -1,0 +1,44 @@
+<svg viewBox="0 0 680 484" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>购物车链路三：交互与结算</title>
+  <desc>购物车页勾选、改数量、删除操作更新 Redis，结算接口过滤已勾选商品并调用商品服务刷新实时价后返回订单模块。</desc>
+  <style>
+    :root {
+      --surface: #f6f8fa; --fg: #1f2328; --sub: #59636e; --stroke: #d0d7de;
+      --teal-bg: #dafbe1; --teal-stroke: #4ac26b; --teal-fg: #0a3622; --teal-sub: #1b5138;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface: #161b22; --fg: #e6edf3; --sub: #9198a1; --stroke: #30363d;
+        --teal-bg: #0d3a2e; --teal-stroke: #3fb950; --teal-fg: #d4f7e2; --teal-sub: #a3ddb9;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .arr { stroke: var(--sub); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="140" y="40" width="400" height="56" rx="10" fill="var(--surface)" stroke="var(--stroke)" stroke-width="0.5"/>
+  <text class="th" x="340" y="60" text-anchor="middle" dominant-baseline="central" fill="var(--fg)">购物车页交互</text>
+  <text class="ts" x="340" y="78" text-anchor="middle" dominant-baseline="central" fill="var(--sub)">checkCartItem / changeNumber / deleteCartItem</text>
+  <line class="arr" x1="340" y1="96" x2="340" y2="132"/>
+  <rect x="140" y="132" width="400" height="56" rx="10" fill="var(--surface)" stroke="var(--stroke)" stroke-width="0.5"/>
+  <text class="th" x="340" y="152" text-anchor="middle" dominant-baseline="central" fill="var(--fg)">更新 Redis 并重定向回 /shop/cart/index</text>
+  <text class="ts" x="340" y="170" text-anchor="middle" dominant-baseline="central" fill="var(--sub)">hset / hdel 改购物项，lrem 同步 sorted</text>
+  <line class="arr" x1="340" y1="188" x2="340" y2="224"/>
+  <rect x="140" y="224" width="400" height="56" rx="10" fill="var(--surface)" stroke="var(--stroke)" stroke-width="0.5"/>
+  <text class="th" x="340" y="244" text-anchor="middle" dominant-baseline="central" fill="var(--fg)">POST /shop/cart/getCheckedCartItems</text>
+  <text class="ts" x="340" y="262" text-anchor="middle" dominant-baseline="central" fill="var(--sub)">订单模块通过 Feign 传入 UserInfo</text>
+  <line class="arr" x1="340" y1="280" x2="340" y2="316"/>
+  <rect x="140" y="316" width="400" height="56" rx="10" fill="var(--teal-bg)" stroke="var(--teal-stroke)" stroke-width="0.5"/>
+  <text class="th" x="340" y="336" text-anchor="middle" dominant-baseline="central" fill="var(--teal-fg)">过滤 check=true → 刷新实时价</text>
+  <text class="ts" x="340" y="354" text-anchor="middle" dominant-baseline="central" fill="var(--teal-sub)">peek 调 SKUClient.findPriceBySkuId，不回写 Redis</text>
+  <line class="arr" x1="340" y1="372" x2="340" y2="408"/>
+  <rect x="140" y="408" width="400" height="56" rx="10" fill="var(--surface)" stroke="var(--stroke)" stroke-width="0.5"/>
+  <text class="th" x="340" y="428" text-anchor="middle" dominant-baseline="central" fill="var(--fg)">返回 CartItem 列表 → 下单</text>
+  <text class="ts" x="340" y="446" text-anchor="middle" dominant-baseline="central" fill="var(--sub)">subtotal 由 getter 按实时单价现算</text>
+</svg>

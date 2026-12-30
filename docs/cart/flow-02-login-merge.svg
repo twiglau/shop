@@ -1,0 +1,46 @@
+<svg viewBox="0 0 680 484" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>购物车链路二：登录合并临时车</title>
+  <desc>登录成功后访问购物车页，getUserCart 触发 mergeTempCart，将临时车逐项合并到登录车并删除临时车。</desc>
+  <style>
+    :root {
+      --surface: #f6f8fa; --fg: #1f2328; --sub: #59636e; --stroke: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-stroke: #54aeff; --blue-fg: #0a3069; --blue-sub: #1f4d7a;
+      --teal-bg: #dafbe1; --teal-stroke: #4ac26b; --teal-fg: #0a3622; --teal-sub: #1b5138;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface: #161b22; --fg: #e6edf3; --sub: #9198a1; --stroke: #30363d;
+        --blue-bg: #0c2d6b; --blue-stroke: #388bfd; --blue-fg: #d2e8ff; --blue-sub: #a5c9f5;
+        --teal-bg: #0d3a2e; --teal-stroke: #3fb950; --teal-fg: #d4f7e2; --teal-sub: #a3ddb9;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .arr { stroke: var(--sub); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="140" y="40" width="400" height="56" rx="10" fill="var(--surface)" stroke="var(--stroke)" stroke-width="0.5"/>
+  <text class="th" x="340" y="60" text-anchor="middle" dominant-baseline="central" fill="var(--fg)">登录成功 /shop/login</text>
+  <text class="ts" x="340" y="78" text-anchor="middle" dominant-baseline="central" fill="var(--sub)">写 token cookie + Redis user:{id}:token</text>
+  <line class="arr" x1="340" y1="96" x2="340" y2="132"/>
+  <rect x="140" y="132" width="400" height="56" rx="10" fill="var(--surface)" stroke="var(--stroke)" stroke-width="0.5"/>
+  <text class="th" x="340" y="152" text-anchor="middle" dominant-baseline="central" fill="var(--fg)">GET /shop/cart/index</text>
+  <text class="ts" x="340" y="170" text-anchor="middle" dominant-baseline="central" fill="var(--sub)">网关解析 token，注入 userId / username</text>
+  <line class="arr" x1="340" y1="188" x2="340" y2="224"/>
+  <rect x="140" y="224" width="400" height="56" rx="10" fill="var(--surface)" stroke="var(--stroke)" stroke-width="0.5"/>
+  <text class="th" x="340" y="244" text-anchor="middle" dominant-baseline="central" fill="var(--fg)">getUserCart 发现 userId 存在</text>
+  <text class="ts" x="340" y="262" text-anchor="middle" dominant-baseline="central" fill="var(--sub)">调用 mergeTempCart，按 user-key 找临时车</text>
+  <line class="arr" x1="340" y1="280" x2="340" y2="316"/>
+  <rect x="140" y="316" width="400" height="56" rx="10" fill="var(--blue-bg)" stroke="var(--blue-stroke)" stroke-width="0.5"/>
+  <text class="th" x="340" y="336" text-anchor="middle" dominant-baseline="central" fill="var(--blue-fg)">逆序遍历临时车 sorted，逐项合并</text>
+  <text class="ts" x="340" y="354" text-anchor="middle" dominant-baseline="central" fill="var(--blue-sub)">同 SKU 数量叠加 · 勾选取并集 · 同步顺序</text>
+  <line class="arr" x1="340" y1="372" x2="340" y2="408"/>
+  <rect x="140" y="408" width="400" height="56" rx="10" fill="var(--teal-bg)" stroke="var(--teal-stroke)" stroke-width="0.5"/>
+  <text class="th" x="340" y="428" text-anchor="middle" dominant-baseline="central" fill="var(--teal-fg)">del(tempKey, tempSortedKey) → 渲染页面</text>
+  <text class="ts" x="340" y="446" text-anchor="middle" dominant-baseline="central" fill="var(--teal-sub)">合并幂等，cart:{userId} 成为唯一数据源</text>
+</svg>

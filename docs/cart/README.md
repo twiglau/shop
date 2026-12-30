@@ -1,0 +1,337 @@
+# 购物车模块链路说明
+
+> 涉及模块：`shop-product-cart-web`（9005）、`shop-gateway`（8081）、`shop-auth-web`（9004）、`shop-product-detail-web`（9002）、`common`。
+> 核心约定：购物车数据**全部存 Redis，不落 MySQL**；跨模块跳转统一走网关基地址 `shop.web.base-url`，不硬编码端口。
+
+---
+
+## 1. 一句话总览
+
+购物车是「按人隔离、高频小幅修改、可容忍丢失」的会话态数据：身份由网关注入的 `userId` 或 cookie `user-key` 决定，状态用 Redis Hash + List 双 key 表达，登录后把临时车并入登录车，结算时按商品服务实时价刷新。
+
+---
+
+## 2. 全链路流程图
+
+```mermaid
+flowchart TD
+    A["商品详情页 /shop/product/{id}.html<br/>提交 skuId、num"] --> B["POST /shop/cart/addToCart<br/>网关 8081 → cart-web 9005"]
+    B --> C{"CartInterceptor<br/>网关注入 userId?"}
+    C -- "否" --> D["临时车 cart:{userKey}<br/>cookie user-key，30 天"]
+    C -- "是" --> E["登录车 cart:{userId}"]
+    D --> F["Redis 写入<br/>hset Hash 购物项，lpush :sorted 顺序"]
+    E --> F
+    F --> G["GET /shop/cart/index<br/>展示购物车"]
+    G --> H{"userId 存在?"}
+    H -- "是" --> I["mergeTempCart<br/>数量叠加 / 勾选取并集 / 同步顺序<br/>del 临时车"]
+    H -- "否" --> J["勾选 / 改数量 / 删除<br/>hset / hdel + lrem"]
+    I --> J
+    J --> K["POST /shop/cart/getCheckedCartItems<br/>订单模块通过 Feign 调用"]
+    K --> L["过滤 check=true<br/>peek 调 SKUClient 刷新实时价"]
+    L --> M["返回 CartItem 列表<br/>subtotal 现算 → 下单"]
+```
+
+分段详图（可直接在浏览器打开，支持浅色 / 深色）：
+
+- 附图 1：[加购与身份判定](flow-01-add-to-cart.svg)
+- 附图 2：[登录合并临时车](flow-02-login-merge.svg)
+- 附图 3：[交互与结算](flow-03-checkout.svg)
+
+---
+
+## 3. 身份判定与 key 选择
+
+`CartInterceptor` 在 `preHandle` 中构造 `UserInfo` 放入 request 域，`postHandle` 把 `user-key` 写回 cookie：
+
+| 场景 | 身份来源 | 购物车 key | 说明 |
+| --- | --- | --- | --- |
+| 已登录 | 网关注入 `userId` / `username` 请求头 | `cart:{userId}` | 跟随账号，跨设备一致 |
+| 未登录 | cookie `user-key`（无则 UUID 新建） | `cart:{userKey}` | cookie 有效期 30 天 |
+
+- 登录用户同样保留 `userKey`，正是用它找到之前未登录时的临时车并执行合并。
+- `Servlet getHeader` 对头名大小写不敏感，避免 `@RequestHeader Map` 注入时大小写不匹配的问题。
+- `/shop/logout` 只清理 Redis `user:{id}:token` 与 `token` cookie，**不清 `cart:{userId}` 和 `user-key`**，所以退出后再登录购物车仍在。
+
+---
+
+## 4. Redis 数据结构与操作映射
+
+每个购物车占两个 key：
+
+| key | 类型 | 内容 | 作用 |
+| --- | --- | --- | --- |
+| `cart:{key}` | Hash | `field = skuId`，`value = CartItem JSON`（Gson） | 按 SKU 精确 `hget` / `hset` / `hdel`，勾选、改数量、删除都是 O(1) |
+| `cart:{key}:sorted` | List | 只存 skuId 字符串 | Redis Hash 无序，用 `lpush` 把新加商品放最前，`listAll` 遍历回显顺序 |
+
+`CartItem` 保存 `skuId`、`check`、`skuName`、`skuDefaultImg`、`price`、`number`、`skuSaleAttrValueList`；`subtotal` 是 getter 按 `price × number` 实时计算。`Cart` 的 `totalType` / `totalNumber` / `totalPrice` 也由 getter 实时汇总，不存冗余字段，避免与 Redis 数据不同步。
+
+操作映射（实现在 `ProductCartServiceImpl`）：
+
+| 操作 | Redis 命令 |
+| --- | --- |
+| `addToCart` | `hget` 判断同 SKU：不存在则调 `SKUClient.findBySkuInfoId()` 生成 `CartItem`；存在则数量累加并 `lrem(sorted, field)` 去重；最后 `hset` + `lpush` |
+| `checkCartItem` | `hget` → 改 `check` → `hset` |
+| `changeCartItemNumber` | `hget` → 改 `number` → `hset`；`number <= 0` 时走删除 |
+| `deleteCartItemBySkuId` | `hdel` + `lrem(sorted, skuId)` |
+| `getUserCart` | 登录先 `mergeTempCart`，再 `listAll(sorted)` 顺序遍历并逐个 `hget` 拼成 `Cart` |
+
+> `lrem(key, 0, value)` 中 count=0 表示删除列表中所有匹配值，配合 `lpush` 保证同一 skuId 在 sorted 里只出现一次。
+
+---
+
+## 5. 临时车合并登录车
+
+`mergeTempCart` 在登录用户首次访问 `/shop/cart/index` 时触发：
+
+1. 读取 `cart:{userKey}:sorted`，为空则直接返回；
+2. **逆序**遍历（因为 `lpush` 是最新在前，逆序即还原加入先后顺序），逐项 `hget` 临时车；
+3. 同 SKU：数量叠加、勾选取并集；新 SKU：直接写入 `cart:{userId}`；
+4. 对每个 SKU 执行 `lrem(userSortedKey, skuId)` + `lpush(userSortedKey, skuId)`，让临时车商品排在登录车商品之前；
+5. `redisUtils.del(tempKey, tempSortedKey)` 删除临时车两个 key。
+
+合并完立即删除临时车，因此重复访问不会重复叠加（幂等）。
+
+---
+
+## 6. 接口清单
+
+控制器：`shop-product-cart-web/.../controller/ProductCartController.java`，统一前缀 `/shop/cart`。
+
+| 方法 | 路径 | 作用 |
+| --- | --- | --- |
+| `POST` | `/addToCart` | 详情页加购，返回 `success` 页 |
+| `GET` | `/index` | 购物车首页，登录用户触发合并 |
+| `GET` | `/checkCartItem?skuId=&check=` | 勾选 / 取消勾选 |
+| `GET` | `/changeNumber?skuId=&number=` | 修改数量，`<=0` 删除 |
+| `GET` | `/deleteCartItem?skuId=` | 删除单个购物项 |
+| `POST` | `/getCheckedCartItems` | 供订单模块 Feign 调用，入参 `UserInfo`，返回已勾选购物项 |
+
+---
+
+## 7. 结算实时价
+
+加购时存入 Redis 的是商品快照价，可能已过期。`getCheckedCartItems` 只取 `check=true` 的项，逐项调用 `skuClient.findPriceBySkuId(item.getSkuId())` 覆盖 `price`，**不回写 Redis**：
+
+```java
+return cartItems.stream()
+        .filter(item -> Boolean.TRUE.equals(item.getCheck()))
+        .peek(item -> {
+            // 结算前不限用 Redis 里的旧价，按商品服务实时价刷新
+            BigDecimal currentPrice = skuClient.findPriceBySkuId(item.getSkuId());
+            if (currentPrice != null) {
+                item.setPrice(currentPrice);
+            }
+        })
+        .collect(Collectors.toList());
+```
+
+用 `peek` 而非 `map`：这里只是原地修改对象属性，没有类型转换，`map` 的返回值会被丢弃（IDEA 会给出警告）。`peek` 接收 `Consumer`，不能写 `return item;`；后续有 `collect` 终结操作，中间操作必然执行。
+
+---
+
+## 8. 为什么用 Redis，而不是 MySQL
+
+1. **热点高频读写**：勾选、加减数量、删商品每次点击就写一次，Redis 内存读写亚毫秒级；MySQL 每行都要连接、事务、磁盘 IO。
+2. **会话态数据**：购物车允许丢失、不需强事务与审计，更适合内存型存储。
+3. **数据结构天然契合**：按 `skuId` 增删改查正是 Hash 的 field 操作，List 一行补齐顺序；换 MySQL 需要 `cart` + `cart_item` 两张表、关联查询和排序字段维护。
+4. **支持未登录加购**：cookie `user-key` 即可开临时车，不用强制登录建用户记录；登录后再按 `userId` 合并。
+5. **服务无状态、易扩展**：多个 cart-web 实例共享同一份 Redis；登录 token 也在 Redis，基础设施统一，后续秒杀扣库存的 Lua 脚本可复用 `RedisUtils.execLuaScript` / `setNX`。
+6. **退出登录不丢车**：`/shop/logout` 只清 token，`cart:{userId}` 保留。
+
+---
+
+## 9. 已知限制与处理方案
+
+| 点 | 现状 | 处理方式 |
+| --- | --- | --- |
+| 9.1 过期时间 | `cart:{key}` 与 `:sorted` 均未设 TTL | 每次写操作后滑动刷新 30 天 TTL，与 `user-key` cookie 对齐 |
+| 9.2 合并原子性 | `mergeTempCart` 多次 `hget`/`hset`/`lpush`/`del`，非原子 | 加分布式锁 + Lua 原子释放，配合「合并后删临时车」保证幂等 |
+| 9.3 持久化与降级 | Docker Redis 未显式开 AOF；`RedisUtils` 异常时静默返回 false | 开启 AOF 持久化；补显式失败提示 + 超时与熔断降级 |
+| 大 key | 单用户购物车条目有限，风险低 | 如需支持超大购物车，可限制单车上限 |
+
+### 9.1 给购物车 key 设 TTL（滑动过期）
+
+**问题根因**：`hset` / `lpush` 只写数据不设过期时间，长期不访问的购物车会永久留在 Redis，累积成僵尸车。
+
+**处理思路**：选 30 天作为 TTL（与 `CartInterceptor` 中 `user-key` cookie 的 30 天有效期对齐）；每次购物车发生写入时，同时刷新 `cart:{key}` 和 `cart:{key}:sorted` 两个 key 的 TTL，实现「活跃用户不掉车、30 天不访问自动清理」。
+
+**落地步骤**：
+
+1. `ProductCartServiceImpl` 增加常量与刷新方法：
+
+```java
+private static final int CART_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+/** 每次写购物车后刷新两个 key 的 TTL，实现滑动过期 */
+private void refreshCartTtl(String cartKey) {
+    redisUtils.expire(cartKey, CART_TTL_SECONDS);
+    redisUtils.expire(sortedKey(cartKey), CART_TTL_SECONDS);
+}
+```
+
+2. 在以下写操作的末尾调用 `refreshCartTtl(cartKey)`：
+   - `addToCart`（含 `hset` + `lpush` 之后）
+   - `checkCartItem` / `changeCartItemNumber`（`hset` 之后）
+   - `deleteCartItemBySkuId`（`hdel` + `lrem` 之后）
+   - `mergeTempCart`（写入登录车并 `del` 临时车之后，对 `userCartKey` 调用）
+
+3. 若希望「只看不写」的浏览也保活，可在 `getUserCart` 末尾补一次 `refreshCartTtl(cartKey)`；若空车（sorted 已空）则不必续期，让 key 自然过期。
+
+**注意事项**：
+- `RedisUtils.expire(String key, long timeout)` 内部调用 `redisTemplate.expire`，对不存在的 key 返回 `false`，无副作用；
+- Hash / List 的 `hset`、`lpush` 不会清除已有 TTL，因此每次变更后统一 `expire` 即可，不必担心写操作把过期时间抹掉；
+- 如果以后给同一 key 误用 `redisUtils.set(...)`（String 覆盖），会清掉 TTL，需注意不要混用类型。
+
+**验证**：
+
+```bash
+curl -X POST -H 'Content-Type: application/json' \
+  -d '{"userId":"1","username":"zhangsan"}' \
+  http://127.0.0.1:8081/shop/cart/getCheckedCartItems
+redis-cli ttl cart:1           # 约 2592000 秒
+redis-cli ttl cart:1:sorted    # 约 2592000 秒
+```
+
+---
+
+### 9.2 保证临时车合并的原子性与幂等
+
+**问题根因**：`mergeTempCart` 由多次 `hget` / `hset` / `lrem` / `lpush` / `del` 组成，不是原子事务。若同一用户并发发起两次 `/shop/cart/index`，两个请求可能都读到未删除的临时车，导致数量被叠加两次。
+
+**处理思路（推荐学习阶段方案）**：用分布式锁串行化同一用户的合并，锁内再判一次临时车是否还在；合并完立即删除临时车并提供幂等保障。彻底方案是把整个合并写成 Lua 脚本在 Redis 单线程内原子执行，但 Lua 里要用 `cjson` 合并 `CartItem` JSON（数量、勾选状态、BigDecimal 精度），实现与维护成本更高。
+
+**落地步骤（分布式锁 + Lua 原子释放）**：
+
+1. 在 `mergeTempCart` 开头抢锁，value 用 UUID 作为持锁标识，TTL 10 秒防死锁：
+
+```java
+String lockKey = "cart:merge:" + userInfo.getUserId() + ":" + userInfo.getUserKey();
+String lockValue = UUID.randomUUID().toString();
+boolean locked = redisUtils.setNX(lockKey, lockValue, 10, TimeUnit.SECONDS);
+if (!locked) {
+    // 另一个请求正在合并或刚合并完，直接跳过，读登录车即可
+    return;
+}
+try {
+    doMergeTempCart(userInfo);   // 原合并逻辑
+} finally {
+    // Lua 仅当锁 value 等于自己的 UUID 才删除，避免误删别人的锁
+    redisUtils.execLuaScript(
+        "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end",
+        Long.class,
+        Collections.<Object>singletonList(lockKey),
+        lockValue);
+}
+```
+
+2. 锁内第一件事仍是检查 `redisUtils.listAll(tempSortedKey)` 是否为空；若为空说明已被前一个请求合并完，直接返回，这是幂等的关键。
+3. 合并结束后 `redisUtils.del(tempKey, tempSortedKey)` 删除临时车两个 key，与锁一起放在 `finally` 之前/之内，保证任何异常路径都不留临时车。
+4. 锁释放复用项目已有的 `RedisUtils.execLuaScript` 与 `docs/redis/lua-lock-release.md` 中的范式，keys 参数务必写成 `Collections.<Object>singletonList(...)`。
+
+**进阶方案**：若要求严格原子，把「读临时车 sorted + 逐项合并 + 写登录车 + 删临时车」整体写进一个 Lua 脚本，用 `cjson.decode` / `cjson.encode` 处理 `CartItem` JSON，通过 `redisTemplate.execute(RedisScript.of(...))` 执行；注意Lua 中数字精度与 Java `BigDecimal` 的差异，需要做回归测试。
+
+**验证**：
+
+```bash
+# 并发两次访问购物车页，观察登录车数量是否只叠加一次
+seq 1 2 | xargs -P 2 -I{} curl -s -o /dev/null -w "%{http_code}\n" \
+  -H 'Cookie: user-key=<临时车key>' http://127.0.0.1:8081/shop/cart/index
+redis-cli hgetall cart:<userId>        # 数量应为合并一次的结果
+redis-cli exists cart:<userKey>        # 应为 0
+redis-cli exists cart:merge:<userId>:<userKey>   # 应为 0（锁已释放）
+```
+
+---
+
+### 9.3 Redis 持久化与故障降级
+
+**问题根因**：
+- `deploy/infra/docker-compose.yml` 中 Redis 服务已挂载 `redis-data:/data`，但未显式开启 AOF，默认只做 RDB 快照，容器异常重启时可能丢失最近一次快照之后的写入；
+- `RedisUtils` 大部分方法在异常时只 `log.warn` 后返回 `false` / `null`，`ProductCartServiceImpl` 未检查返回值，控制器仍会渲染「空购物车」并返回 200，属于静默失败。
+
+**处理一：开启 AOF 持久化**
+
+在 `deploy/infra/docker-compose.yml` 的 `redis` 服务下增加启动命令（数据卷不变，不会影响已有数据）：
+
+```yaml
+  redis:
+    image: redis:7.2-alpine
+    container_name: shop-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports:
+      - "${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+```
+
+`everysec` 是性能与安全的折中：最多丢 1 秒写入。执行 `docker compose -f deploy/infra/docker-compose.yml up -d redis` 生效，验证：
+
+```bash
+redis-cli config get appendonly       # 1
+redis-cli info persistence | grep -E 'aof_enabled|aof_last_bgrewrite_status'
+```
+
+**处理二：显式失败提示，消除静默异常**
+
+在 `ProductCartServiceImpl` 中对关键写操作检查 `RedisUtils` 返回值，失败时抛业务异常而非继续：
+
+```java
+if (!redisUtils.hset(cartKey, field, gson.toJson(cartItem))
+        || !redisUtils.lpush(sortedKey(cartKey), field)) {
+    throw new IllegalStateException("购物车服务暂时不可用，请稍后重试");
+}
+```
+
+在 `ProductCartController` 捕获该异常，返回友好提示（页面可复用 `errorMsg` 机制或跳错误页），不让用户看到空车或 500 堆栈。
+
+**处理三：超时与熔断降级**
+
+1. `shop-product-cart-web/src/main/resources/application.yml` 补 Redis 超时，避免 Redis 卡顿时请求长时间挂起：
+
+```yaml
+spring:
+  redis:
+    timeout: 2s
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+```
+
+2. 正式环境引入 Resilience4j（或 Sentinel），对 `IProductCartService` 的读方法加熔断与 fallback：Redis 连续失败达到阈值后快速返回空车 + 提示「购物车暂不可用，请稍后重试」，同时避免线程堆积拖垮整个 cart-web；Redis 恢复后半开探测自动闭合。
+
+**验证降级**：
+
+```bash
+docker compose -f deploy/infra/docker-compose.yml stop redis
+curl -i --max-time 5 http://127.0.0.1:8081/shop/cart/index
+# 期望：5 秒内返回友好错误提示，而不是长时间等待或 500 堆栈
+docker compose -f deploy/infra/docker-compose.yml start redis
+```
+
+---
+
+## 10. 本地验证记录
+
+已验证（JDK 8 + 本地 Redis + 本地 MySQL + Eureka 8000 / 网关 8081 / cart-web 9005）：
+
+```bash
+# 单独打包购物车模块（打包前先停掉 9005，避免覆盖运行中的 jar）
+JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-1.8.jdk/Contents/Home \
+  mvn -pl shop-product-cart-web -am -DskipTests package
+
+# 页面与结算接口
+curl -i http://127.0.0.1:8081/shop/cart/index
+curl -s -X POST -H 'Content-Type: application/json' \
+  -d '{"userId":"1","username":"zhangsan"}' \
+  http://127.0.0.1:8081/shop/cart/getCheckedCartItems
+
+# 核对 Redis 中的双 key
+redis-cli hgetall cart:1
+redis-cli lrange cart:1:sorted 0 -1
+```
+
+结果：`/shop/cart/index` 返回 200；结算接口返回已勾选商品，实时价 2899.0 / 2499.0，小计 11596.0 / 7497.0。测试账号 `zhangsan / 123456`。
+
+下一步 `shop-product-order-web` 的接入点即 `POST /shop/cart/getCheckedCartItems`。
