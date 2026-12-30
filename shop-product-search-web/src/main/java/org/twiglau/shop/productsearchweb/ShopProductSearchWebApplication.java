@@ -4,17 +4,18 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.cloud.openfeign.EnableFeignClients;
+import org.twiglau.shop.common.feign.MemberClient;
+import org.twiglau.shop.common.feign.ProductCategoryClient;
+import org.twiglau.shop.common.feign.SKUClient;
 
 /**
- * 商品搜索前端 Web 启动类。
- * <p>Feign 接口定义在 common 模块（org.twiglau.shop.common.feign），
- * 不在本类所在包下，需显式指定 basePackages。</p>
- * <p>扫描范围必须覆盖 org.twiglau.shop，才能加载 common 里的
- * GlobalCorsConfig、FeignContractConfig 等配置类。</p>
+ * 商品搜索/首页 Web 启动类：负责首页分类商品展示与列表筛选。
+ * <p>按职责只注册分类、SKU、会员三个 Feign 客户端；登录认证仍归 shop-auth-web，
+ * 且不使用聚合了 SKU/SPU 的 ProductClient，避免注入歧义。</p>
  */
 @SpringBootApplication(scanBasePackages = "org.twiglau.shop")
 @EnableDiscoveryClient
-@EnableFeignClients(basePackages = "org.twiglau.shop.common.feign")
+@EnableFeignClients(clients = {ProductCategoryClient.class, SKUClient.class, MemberClient.class})
 public class ShopProductSearchWebApplication {
 
     public static void main(String[] args) {

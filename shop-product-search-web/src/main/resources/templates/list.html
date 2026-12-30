@@ -16,7 +16,7 @@
     <div class="header_head_box">
         <b class="header_head_p">
             <div style="overflow: hidden">
-                <a href="#" class="header_head_p_a1">
+                <a th:href="@{/shop/index}" class="header_head_p_a1">
                     首页
                 </a>
             </div>
@@ -24,9 +24,13 @@
         </b>
         <ul>
             <li>
-                <a href="#" class="li_2">你好，请登录</a>
+                <a th:if="${member == null}" th:href="@{/shop/login}" class="li_2">你好，请登录</a>
+                <a th:if="${member != null}" th:href="@{/shop/index}"
+                   th:text="'你好,' + (${#strings.isEmpty(member.nickname)} ? ${member.username} : ${member.nickname})">你好，zhangsan</a>
             </li>
-
+            <li th:if="${member != null}">
+                <a th:href="@{/shop/logout}">退出</a>
+            </li>
         </ul>
     </div>
 </div>
@@ -34,7 +38,7 @@
 <!--搜索导航-->
 <div class="header_sous">
     <div class="logo">
-        <a href="#"><img src="/list/image/logo.jpg" width="180px" height="70px"></a>
+        <a th:href="@{/shop/index}"><img src="/list/image/logo.jpg" width="180px" height="70px"></a>
     </div>
     <div class="header_form">
         <input id="keyword" name="keyword" type="text" th:value="${shopSearchQuery?.keyword}"/>
@@ -42,7 +46,7 @@
     </div>
     <div class="header_ico">
         <div class="header_gw">
-            <span><a href="#">我的购物车</a></span>
+            <span><a th:href="@{/shop/cart/index}">我的购物车</a></span>
             <img src="/list/image/settleup-@1x.png"/>
             <span>0</span>
         </div>
@@ -62,6 +66,36 @@
 </div>
 
 <hr style="border: 1px solid red;margin-top: -7px;">
+
+<!--分类下钻导航：一级 -> 二级 -> 三级 -> 商品列表-->
+<div style="max-width:1190px;margin:10px auto;padding:10px;background:#fff;border:1px solid #eee;line-height:28px;">
+    <div th:if="${not #lists.isEmpty(catalog1List)}">
+        <b>一级分类：</b>
+        <a th:each="c1 : ${catalog1List}" th:href="@{/shop/list(catalog1Id=${c1.id})}"
+           th:text="${c1.name}" style="margin-right:12px;">家用电器</a>
+    </div>
+    <div th:if="${not #lists.isEmpty(catalog2List)}">
+        <b>二级分类：</b>
+        <a th:each="c2 : ${catalog2List}" th:href="@{/shop/list(catalog1Id=${selectedCatalog1Id}, catalog2Id=${c2.id})}"
+           th:text="${c2.name}" style="margin-right:12px;">手机</a>
+    </div>
+    <div th:if="${not #lists.isEmpty(catalog3List)}">
+        <b>三级分类：</b>
+        <a th:each="c3 : ${catalog3List}"
+           th:href="@{/shop/list(catalog1Id=${selectedCatalog1Id}, catalog2Id=${selectedCatalog2Id}, catalog3Id=${c3.id})}"
+           th:text="${c3.name}" style="margin-right:12px;">手机</a>
+    </div>
+    <div>
+        <b>当前条件：</b>
+        <span th:if="${keyword != null and keyword != ''}" th:text="'关键词「' + ${keyword} + '」'">关键词</span>
+        <span th:if="${selectedCatalog3Id != null}" th:text="'三级分类 ID=' + ${selectedCatalog3Id}">三级分类</span>
+        <span th:if="${selectedCatalog2Id != null}" th:text="'二级分类 ID=' + ${selectedCatalog2Id}">二级分类</span>
+        <span th:if="${selectedCatalog1Id != null}" th:text="'一级分类 ID=' + ${selectedCatalog1Id}">一级分类</span>
+        <span th:if="${keyword == null and selectedCatalog1Id == null and selectedCatalog2Id == null and selectedCatalog3Id == null}">全部商品</span>
+        <span th:text="'（共 ' + ${#lists.size(productList)} + ' 件）'">（共 0 件）</span>
+        <a th:href="@{/shop/list}" style="margin-left:12px;">清空条件</a>
+    </div>
+</div>
 
 <br/>
 <div class="GM_ipone">
@@ -254,6 +288,7 @@
                             </a>
                         </div>
                     </div>
+                    <p th:if="${#lists.isEmpty(productList)}" style="padding:30px;color:#999;">暂无符合条件的商品，请切换分类或关键词。</p>
 
                     <!--分页-->
                     <div class="filter_page">
@@ -382,12 +417,7 @@
 
     function searchList() {
         var keyword = $("#keyword").val();
-        if ([[${shopSearchQuery.catalog3Id}]] != null) {
-            window.location.href = "/shop/list?keyword=" + keyword + "&catalog3Id=" + [[${shopSearchQuery.catalog3Id}]];
-        } else {
-            window.location.href = "/shop/list?keyword=" + keyword
-        }
-
+        window.location.href = "/shop/list?keyword=" + encodeURIComponent(keyword);
     }
 
 
