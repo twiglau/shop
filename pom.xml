@@ -52,6 +52,9 @@
         <module>shop-product-search-web</module>
         <module>shop-sync-consumer</module>
         <module>shop-product-detail-web</module>
+        <module>shop-gateway</module>
+        <module>shop-auth-web</module>
+        <module>shop-static-resources</module>
     </modules>
 
     <dependencyManagement>

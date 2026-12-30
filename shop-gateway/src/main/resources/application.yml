@@ -1,0 +1,61 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: shop-gateway
+  cloud:
+    gateway:
+      routes:
+        # 认证模块：登录页、登录提交、首页
+        - id: shop-auth-web
+          uri: lb://shop-auth-web
+          predicates:
+            - Path=/shop/auth,/shop/login,/shop/index
+
+        # 商品详情页
+        - id: shop-product-detail-web
+          uri: lb://shop-product-detail-web
+          predicates:
+            - Path=/shop/product/**
+
+        # 商品搜索列表页
+        - id: shop-product-search-web
+          uri: lb://shop-product-search-web
+          predicates:
+            - Path=/shop/list
+
+        # 用户服务（会员查询，供后续模块使用）
+        - id: shop-user-provider
+          uri: lb://shop-user-provider
+          predicates:
+            - Path=/shop/member/**
+
+        # 统一静态资源服务（对齐 shop-a）：所有 css/js/img/index/list/order/pay/trade 静态资源集中在此
+        - id: shop-static-resources
+          uri: lb://shop-static-resources
+          predicates:
+            - Path=/img/**,/image/**,/js/**,/css/**,/index/**,/bootstrap/**,/order/**,/pay/**,/trade/**,/list/**
+
+  redis:
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+
+eureka:
+  client:
+    fetch-registry: true
+    register-with-eureka: true
+    service-url:
+      defaultZone: ${EUREKA_SERVER:http://127.0.0.1:8000/eureka}
+  instance:
+    prefer-ip-address: true
+
+# 必须登录才能访问的路径（子串匹配）；当前 cart/order 尚未搭建，先预留
+required:
+  login:
+    paths: ${REQUIRED_LOGIN_PATHS:/shop/order}
+
+# JWT 签名密钥，需与 shop-auth-web 保持一致，可用环境变量覆盖
+jwt:
+  secret-key: ${JWT_SECRET_KEY:shop}

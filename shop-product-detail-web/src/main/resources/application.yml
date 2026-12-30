@@ -14,7 +14,7 @@ spring:
 # 页面跨模块跳转用的基地址（登录/购物车等模块还没建；网关上线后改为网关地址如 http://localhost:8081）
 shop:
   web:
-    base-url: ${SHOP_WEB_BASE_URL:http://localhost:9002}
+    base-url: ${SHOP_WEB_BASE_URL:http://localhost:8081}
 
 # 注册到 eureka，并从注册表按服务名发现 shop-product-provider
 eureka:

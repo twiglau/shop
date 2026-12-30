@@ -1,0 +1,18 @@
+server:
+  # shop-a 用 7000，但 macOS 的 AirPlay 接收器（ControlCe）默认占用 7000，本机改为 7001
+  port: ${SERVER_PORT:7001}
+
+spring:
+  application:
+    name: shop-static-resources
+  thymeleaf:
+    cache: false
+
+eureka:
+  client:
+    fetch-registry: true
+    register-with-eureka: true
+    service-url:
+      defaultZone: ${EUREKA_SERVER:http://127.0.0.1:8000/eureka}
+  instance:
+    prefer-ip-address: true

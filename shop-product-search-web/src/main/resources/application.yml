@@ -13,7 +13,7 @@ spring:
 
 # 列表页跳转商品详情页的基地址（详情 Web 模块当前直连 9002；网关上线后改为网关地址如 http://localhost:8081）
 shop:
-  product-detail-base-url: ${SHOP_PRODUCT_DETAIL_BASE_URL:http://localhost:9002}
+  product-detail-base-url: ${SHOP_PRODUCT_DETAIL_BASE_URL:http://localhost:8081}
 
 # 注册到 eureka，并从注册表按服务名发现 shop-search-provider / shop-product-provider
 eureka:

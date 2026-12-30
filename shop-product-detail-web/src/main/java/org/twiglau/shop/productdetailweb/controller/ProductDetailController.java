@@ -8,6 +8,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.twiglau.shop.common.feign.SKUClient;
@@ -50,7 +51,9 @@ public class ProductDetailController {
      * 商品详情页：GET /shop/product/{skuInfoId}.html
      */
     @GetMapping("/{skuInfoId}.html")
-    public String detail(@PathVariable Integer skuInfoId, Model model) {
+    public String detail(@PathVariable Integer skuInfoId,
+                         @RequestHeader(value = "username", required = false) String username,
+                         Model model) {
         // 1. 查询当前 SKU 信息（含 skuImageList、skuSaleAttrValueList）
         SkuInfo skuInfo = skuClient.findBySkuInfoId(skuInfoId);
         model.addAttribute("skuInfo", skuInfo);
@@ -67,9 +70,9 @@ public class ProductDetailController {
             model.addAttribute("skuIdMap", skuIdMap == null ? Collections.emptyMap() : skuIdMap);
         }
 
-        // 3. 登录态/回跳地址：网关与 auth-web 尚未搭建，username 先留空；
+        // 3. 登录态/回跳地址：username 由网关校验 token 后注入请求头（未登录时为空）；
         //    baseUrl 供模板拼接跨模块链接（登录/购物车），来自配置而不是写死在模板里
-        model.addAttribute("username", "");
+        model.addAttribute("username", username == null ? "" : username);
         model.addAttribute("baseUrl", baseUrl);
         model.addAttribute("returnURL", baseUrl + "/shop/product/" + skuInfoId + ".html");
         return "productDetail";
