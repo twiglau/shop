@@ -17,6 +17,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -28,6 +30,14 @@ public class ProductCartServiceImpl implements IProductCartService {
 
     private static final String CART_PREFIX = "cart:";
     private static final String SORTED_SUFFIX = ":sorted";
+    private static final String MERGE_LOCK_PREFIX = "cart:merge:";
+    /** 与 user-key cookie 的 30 天有效期对齐，每次写购物车后滑动刷新 */
+    private static final int CART_TTL_SECONDS = 30 * 24 * 60 * 60;
+    /** 合并临时车的锁超时，防死锁 */
+    private static final int MERGE_LOCK_TTL_SECONDS = 10;
+    /** 仅当锁 value 是自己的 UUID 才删除，避免误删别人的锁 */
+    private static final String UNLOCK_SCRIPT =
+            "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end";
 
     private final SKUClient skuClient;
     private final RedisUtils redisUtils;
@@ -69,6 +79,7 @@ public class ProductCartServiceImpl implements IProductCartService {
 
         redisUtils.hset(cartKey, field, gson.toJson(cartItem));
         redisUtils.lpush(sortedKey(cartKey), field);
+        refreshCartTtl(cartKey);
         return cartItem;
     }
 
@@ -87,12 +98,39 @@ public class ProductCartServiceImpl implements IProductCartService {
     }
 
     /**
-     * 合并临时购物车到登录购物车：
-     * 1. 临时车按加入顺序（sorted 逆序）逐项合并，同 SKU 数量叠加、勾选状态取并集；
-     * 2. 同步 sorted 顺序，使临时车商品排在登录车商品之前；
-     * 3. 删除临时车 hash 与 sorted，避免重复合并。
+     * 合并临时购物车到登录购物车：用分布式锁串行化同一用户的合并，
+     * 避免并发请求重复读取临时车导致数量被叠加多次；锁内二次判空保证幂等。
      */
     private void mergeTempCart(UserInfo userInfo) {
+        // 订单模块通过 Feign 传 UserInfo 时可能只有 userId，没有 userKey
+        if (!StringUtils.hasText(userInfo.getUserKey())) {
+            return;
+        }
+        String lockKey = MERGE_LOCK_PREFIX + userInfo.getUserId() + ":" + userInfo.getUserKey();
+        String lockValue = UUID.randomUUID().toString();
+        boolean locked = redisUtils.setNX(lockKey, lockValue, MERGE_LOCK_TTL_SECONDS, TimeUnit.SECONDS);
+        if (!locked) {
+            // 另一个请求正在合并或刚合并完，直接跳过，读登录车即可
+            return;
+        }
+        try {
+            doMergeTempCart(userInfo);
+        } finally {
+            redisUtils.execLuaScript(
+                    UNLOCK_SCRIPT,
+                    Long.class,
+                    Collections.<Object>singletonList(lockKey),
+                    lockValue);
+        }
+    }
+
+    /**
+     * 实际合并逻辑：
+     * 1. 临时车按加入顺序（sorted 逆序）逐项合并，同 SKU 数量叠加、勾选状态取并集；
+     * 2. 同步 sorted 顺序，使临时车商品排在登录车商品之前；
+     * 3. 删除临时车 hash 与 sorted，避免重复合并，并刷新登录车 TTL。
+     */
+    private void doMergeTempCart(UserInfo userInfo) {
         String tempKey = CART_PREFIX + userInfo.getUserKey();
         String tempSortedKey = sortedKey(tempKey);
         List<String> tempSortedSkuIds = redisUtils.listAll(tempSortedKey);
@@ -129,6 +167,7 @@ public class ProductCartServiceImpl implements IProductCartService {
         }
 
         redisUtils.del(tempKey, tempSortedKey);
+        refreshCartTtl(userCartKey);
     }
 
     @Override
@@ -138,7 +177,9 @@ public class ProductCartServiceImpl implements IProductCartService {
             return;
         }
         cartItem.setCheck(check != null && check == 1);
-        redisUtils.hset(cartKey(userInfo), skuId.toString(), gson.toJson(cartItem));
+        String cartKey = cartKey(userInfo);
+        redisUtils.hset(cartKey, skuId.toString(), gson.toJson(cartItem));
+        refreshCartTtl(cartKey);
     }
 
     @Override
@@ -154,6 +195,7 @@ public class ProductCartServiceImpl implements IProductCartService {
         }
         cartItem.setNumber(number);
         redisUtils.hset(cartKey, skuId.toString(), gson.toJson(cartItem));
+        refreshCartTtl(cartKey);
     }
 
     @Override
@@ -161,6 +203,7 @@ public class ProductCartServiceImpl implements IProductCartService {
         String cartKey = cartKey(userInfo);
         redisUtils.hdel(cartKey, skuId.toString());
         redisUtils.lrem(sortedKey(cartKey), skuId.toString());
+        refreshCartTtl(cartKey);
     }
 
     @Override
@@ -189,6 +232,12 @@ public class ProductCartServiceImpl implements IProductCartService {
 
     private String sortedKey(String cartKey) {
         return cartKey + SORTED_SUFFIX;
+    }
+
+    /** 每次写购物车后刷新两个 key 的 TTL，实现滑动过期 */
+    private void refreshCartTtl(String cartKey) {
+        redisUtils.expire(cartKey, CART_TTL_SECONDS);
+        redisUtils.expire(sortedKey(cartKey), CART_TTL_SECONDS);
     }
 
     private CartItem getCartItemBySkuId(String cartKey, Long skuId) {
