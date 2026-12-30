@@ -1,9 +1,16 @@
 package org.twiglau.shop.productcartweb.service.impl;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonSerializer;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -18,10 +25,9 @@ import org.twiglau.shop.productcartweb.exception.CartServiceUnavailableException
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -31,21 +37,37 @@ import java.util.stream.Collectors;
 @Service
 public class ProductCartServiceImpl implements IProductCartService {
 
+    private static final Logger log = LoggerFactory.getLogger(ProductCartServiceImpl.class);
+
     private static final String CART_PREFIX = "cart:";
     private static final String SORTED_SUFFIX = ":sorted";
-    private static final String MERGE_LOCK_PREFIX = "cart:merge:";
     /** 与 user-key cookie 的 30 天有效期对齐，每次写购物车后滑动刷新 */
     private static final int CART_TTL_SECONDS = 30 * 24 * 60 * 60;
-    /** 合并临时车的锁超时，防死锁 */
-    private static final int MERGE_LOCK_TTL_SECONDS = 10;
-    /** 仅当锁 value 是自己的 UUID 才删除，避免误删别人的锁 */
-    private static final String UNLOCK_SCRIPT =
-            "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end";
+
+    /**
+     * 严格原子的临时车合并脚本：Redis 单线程执行「读临时车 sorted + 逐项合并 + 写登录车 + 删临时车」，
+     * 天然原子且幂等，无需分布式锁。脚本正文见 resources/scripts/merge_cart.lua：
+     * KEYS[1]=临时车 hash, KEYS[2]=临时车 sorted, KEYS[3]=登录车 hash, KEYS[4]=登录车 sorted；
+     * ARGV[1]=购物车 TTL（秒）。
+     * <p>精度说明：Java 侧把 BigDecimal 序列化为字符串，Lua cjson 原样透传，避免 double 精度损失；
+     * 新商品直接透传原始 JSON，不经过 cjson.encode。</p>
+     */
+    private static final DefaultRedisScript<Long> MERGE_CART_SCRIPT = new DefaultRedisScript<>();
+
+    static {
+        // 指定 classpath 路径即可，首次执行时读取并缓存脚本 SHA1
+        MERGE_CART_SCRIPT.setLocation(new ClassPathResource("scripts/merge_cart.lua"));
+        MERGE_CART_SCRIPT.setResultType(Long.class);
+    }
 
     private final SKUClient skuClient;
     private final RedisUtils redisUtils;
     private final StringRedisTemplate stringRedisTemplate;
-    private final Gson gson = new Gson();
+    /** BigDecimal 以字符串写入 Redis，避免 Lua cjson 的 double 精度损失与标度变化 */
+    private final Gson gson = new GsonBuilder()
+            .registerTypeAdapter(BigDecimal.class, (JsonSerializer<BigDecimal>) (src, typeOfSrc, context) ->
+                    new JsonPrimitive(src.toPlainString()))
+            .create();
 
     public ProductCartServiceImpl(SKUClient skuClient, RedisUtils redisUtils,
                                   StringRedisTemplate stringRedisTemplate) {
@@ -126,76 +148,28 @@ public class ProductCartServiceImpl implements IProductCartService {
     }
 
     /**
-     * 合并临时购物车到登录购物车：用分布式锁串行化同一用户的合并，
-     * 避免并发请求重复读取临时车导致数量被叠加多次；锁内二次判空保证幂等。
+     * 合并临时购物车到登录购物车：单次 Lua 脚本在 Redis 内原子完成，并发请求不会重复叠加。
+     * 1. 临时车按加入顺序（sorted 逆序）逐项合并，同 SKU 数量叠加、勾选状态取并集；
+     * 2. 同步 sorted 顺序，使临时车商品排在登录车商品之前；
+     * 3. 删除临时车 hash 与 sorted，并刷新登录车 TTL。
      */
     private void mergeTempCart(UserInfo userInfo) {
         // 订单模块通过 Feign 传 UserInfo 时可能只有 userId，没有 userKey
         if (!StringUtils.hasText(userInfo.getUserKey())) {
             return;
         }
-        String lockKey = MERGE_LOCK_PREFIX + userInfo.getUserId() + ":" + userInfo.getUserKey();
-        String lockValue = UUID.randomUUID().toString();
-        boolean locked = redisUtils.setNX(lockKey, lockValue, MERGE_LOCK_TTL_SECONDS, TimeUnit.SECONDS);
-        if (!locked) {
-            // 另一个请求正在合并或刚合并完，直接跳过，读登录车即可
-            return;
-        }
-        try {
-            doMergeTempCart(userInfo);
-        } finally {
-            redisUtils.execLuaScript(
-                    UNLOCK_SCRIPT,
-                    Long.class,
-                    Collections.<Object>singletonList(lockKey),
-                    lockValue);
-        }
-    }
-
-    /**
-     * 实际合并逻辑：
-     * 1. 临时车按加入顺序（sorted 逆序）逐项合并，同 SKU 数量叠加、勾选状态取并集；
-     * 2. 同步 sorted 顺序，使临时车商品排在登录车商品之前；
-     * 3. 删除临时车 hash 与 sorted，避免重复合并，并刷新登录车 TTL。
-     */
-    private void doMergeTempCart(UserInfo userInfo) {
         String tempKey = CART_PREFIX + userInfo.getUserKey();
-        String tempSortedKey = sortedKey(tempKey);
-        List<String> tempSortedSkuIds = redisUtils.listAll(tempSortedKey);
-        if (CollectionUtils.isEmpty(tempSortedSkuIds)) {
-            return;
-        }
-
         String userCartKey = CART_PREFIX + userInfo.getUserId();
-        String userSortedKey = sortedKey(userCartKey);
-
-        for (int i = tempSortedSkuIds.size() - 1; i >= 0; i--) {
-            String skuId = tempSortedSkuIds.get(i);
-            Object tempJson = redisUtils.hget(tempKey, skuId);
-            if (tempJson == null) {
-                continue;
-            }
-            CartItem tempItem = gson.fromJson(tempJson.toString(), CartItem.class);
-            if (tempItem == null || tempItem.getSkuId() == null) {
-                continue;
-            }
-
-            Object userJson = redisUtils.hget(userCartKey, skuId);
-            if (userJson == null) {
-                redisUtils.hset(userCartKey, skuId, gson.toJson(tempItem));
-            } else {
-                CartItem userItem = gson.fromJson(userJson.toString(), CartItem.class);
-                userItem.setNumber(userItem.getNumber() + tempItem.getNumber());
-                userItem.setCheck(Boolean.TRUE.equals(userItem.getCheck()) || Boolean.TRUE.equals(tempItem.getCheck()));
-                redisUtils.hset(userCartKey, skuId, gson.toJson(userItem));
-            }
-
-            redisUtils.lrem(userSortedKey, skuId);
-            redisUtils.lpush(userSortedKey, skuId);
+        List<String> keys = Arrays.asList(
+                tempKey, sortedKey(tempKey), userCartKey, sortedKey(userCartKey));
+        try {
+            // StringRedisTemplate 的 key/value 均为 StringRedisSerializer，ARGV 必须传 String
+            stringRedisTemplate.execute(MERGE_CART_SCRIPT, keys, String.valueOf(CART_TTL_SECONDS));
+        } catch (Exception e) {
+            // 脚本执行异常直接抛出并转成业务异常，交给熔断与 CartDegradationHandler 处理
+            log.warn("合并临时车 Lua 脚本执行失败, keys={}", keys, e);
+            throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试", e);
         }
-
-        redisUtils.del(tempKey, tempSortedKey);
-        refreshCartTtl(userCartKey);
     }
 
     @Override
