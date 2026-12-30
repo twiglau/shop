@@ -81,7 +81,7 @@ flowchart TD
 
 ## 5. 临时车合并登录车
 
-`mergeTempCart` 在登录用户首次访问 `/shop/cart/index` 时触发：
+`mergeTempCart` 在登录用户首次访问 `/shop/cart/index` 时触发，以下 1~5 步由单个 Lua 脚本在 Redis 内原子执行（Redis 单线程，无需分布式锁）：
 
 1. 读取 `cart:{userKey}:sorted`，为空则直接返回；
 2. **逆序**遍历（因为 `lpush` 是最新在前，逆序即还原加入先后顺序），逐项 `hget` 临时车；
@@ -89,7 +89,7 @@ flowchart TD
 4. 对每个 SKU 执行 `lrem(userSortedKey, skuId)` + `lpush(userSortedKey, skuId)`，让临时车商品排在登录车商品之前；
 5. `redisUtils.del(tempKey, tempSortedKey)` 删除临时车两个 key。
 
-合并完立即删除临时车，因此重复访问不会重复叠加（幂等）。
+合并完立即删除临时车，因此重复访问不会重复叠加（幂等）。`CartItem` 中的 `BigDecimal` 由 Java 侧以字符串写入 Redis，Lua `cjson` 只修改 `number` 与 `check`，价格精度不受 Lua double 影响。
 
 ---
 
@@ -145,11 +145,11 @@ return cartItems.stream()
 | 点 | 原问题 | 处理方式 | 当前状态 |
 | --- | --- | --- | --- |
 | 9.1 过期时间 | `cart:{key}` 与 `:sorted` 均未设 TTL | 每次写操作后滑动刷新 30 天 TTL，与 `user-key` cookie 对齐 | 已实现 |
-| 9.2 合并原子性 | `mergeTempCart` 多次 `hget`/`hset`/`lpush`/`del`，非原子 | 加分布式锁 + Lua 原子释放，配合「合并后删临时车」保证幂等 | 已实现 |
+| 9.2 合并原子性 | 分步 `hget`/`hset`/`lpush`/`del` 非原子 | 单 Lua 脚本原子合并 + `BigDecimal` 字符串化保精度，天然幂等 | 已实现 |
 | 9.3 持久化与降级 | Docker Redis 未显式开 AOF；`RedisUtils` 异常时静默返回 false | AOF 持久化 + 显式失败提示 + Redis 超时与 Resilience4j 熔断降级 | 已实现 |
 | 大 key | 单用户购物车条目有限，风险低 | 如需支持超大购物车，可限制单车上限 | 仅建议 |
 
-> 已落地项验证于 2026-12-30：TTL 均为 2592000 秒；4 并发合并后数量只叠加一次且锁已释放；AOF 开启后重启 Redis 购物车数据不丢；停 Redis 后页面返回友好提示、熔断 OPEN 毫秒级降级、结算接口 503，恢复后半开探测自动闭合。
+> 已落地项验证于 2026-12-30：TTL 均为 2592000 秒；20 并发 Lua 原子合并后数量只叠加一次、`price="2899.50"` / `"0.01"` 零精度损失且临时车已删除；AOF 开启后重启 Redis 购物车数据不丢；停 Redis 后页面返回友好提示、熔断 OPEN 毫秒级降级、结算接口 503，恢复后半开探测自动闭合。
 
 ### 9.1 给购物车 key 设 TTL（滑动过期）
 
@@ -200,13 +200,13 @@ redis-cli ttl cart:1:sorted    # 约 2592000 秒
 
 ### 9.2 保证临时车合并的原子性与幂等
 
-> **当前状态：已实现**——见 `ProductCartServiceImpl.mergeTempCart()` / `doMergeTempCart()`；另增加了 `userKey` 判空，避免 Feign 结算调用时误操作 `cart:null`。
+> **当前状态：已实现 Lua 严格原子合并**——见 `resources/scripts/merge_cart.lua`、`ProductCartServiceImpl.MERGE_CART_SCRIPT` / `mergeTempCart()`；另增加了 `userKey` 判空，避免 Feign 结算调用时误操作 `cart:null`。分布式锁方案为演进过程中的历史实现（见下方「演进对照」）。
 
-**问题根因**：`mergeTempCart` 由多次 `hget` / `hset` / `lrem` / `lpush` / `del` 组成，不是原子事务。若同一用户并发发起两次 `/shop/cart/index`，两个请求可能都读到未删除的临时车，导致数量被叠加两次。
+**问题根因**：分步合并由多次 `hget` / `hset` / `lrem` / `lpush` / `del` 组成，不是原子事务。若同一用户并发发起两次 `/shop/cart/index`，两个请求可能都读到未删除的临时车，导致数量被叠加两次。
 
-**处理思路（推荐学习阶段方案）**：用分布式锁串行化同一用户的合并，锁内再判一次临时车是否还在；合并完立即删除临时车并提供幂等保障。彻底方案是把整个合并写成 Lua 脚本在 Redis 单线程内原子执行，但 Lua 里要用 `cjson` 合并 `CartItem` JSON（数量、勾选状态、BigDecimal 精度），实现与维护成本更高。
+**处理思路**：把「读临时车 sorted + 逐项合并 + 写登录车 + 删临时车 + 刷新 TTL」整体放进一个 Lua 脚本，由 Redis 单线程原子执行，天然幂等且无需分布式锁。关键点是 `BigDecimal` 精度保护：Java 侧把 `BigDecimal` 序列化为字符串，Lua `cjson` 只改 `number` 与 `check`，价格字段原样透传。
 
-**落地步骤（分布式锁 + Lua 原子释放）**：
+**演进对照：分布式锁 + Lua 原子释放（历史实现，已被 Lua 整脚本取代）**：
 
 1. 在 `mergeTempCart` 开头抢锁，value 用 UUID 作为持锁标识，TTL 10 秒防死锁：
 
@@ -234,17 +234,25 @@ try {
 3. 合并结束后 `redisUtils.del(tempKey, tempSortedKey)` 删除临时车两个 key，与锁一起放在 `finally` 之前/之内，保证任何异常路径都不留临时车。
 4. 锁释放复用项目已有的 `RedisUtils.execLuaScript` 与 `docs/redis/lua-lock-release.md` 中的范式，keys 参数务必写成 `Collections.<Object>singletonList(...)`。
 
-**进阶方案**：若要求严格原子，把「读临时车 sorted + 逐项合并 + 写登录车 + 删临时车」整体写进一个 Lua 脚本，用 `cjson.decode` / `cjson.encode` 处理 `CartItem` JSON，通过 `redisTemplate.execute(RedisScript.of(...))` 执行；注意Lua 中数字精度与 Java `BigDecimal` 的差异，需要做回归测试。
+**最终实现（严格原子 Lua 脚本）**：
 
-**验证**：
+1. `ProductCartServiceImpl` 的 `Gson` 注册 `BigDecimal` 序列化器，输出 `toPlainString()` 字符串（Gson 反序列化字符串到 `BigDecimal` 原生支持），避免 Lua 5.1 `cjson` 把 JSON 数字解析成 double 造成精度损失与标度变化；新商品直接透传原始 JSON，不经过 `cjson.encode`。
+2. 脚本正文放在 `shop-product-cart-web/src/main/resources/scripts/merge_cart.lua`，`ProductCartServiceImpl` 用 `DefaultRedisScript<Long>` + `setLocation(new ClassPathResource("scripts/merge_cart.lua"))` 加载（首次执行读取、按 SHA1 缓存），KEYS 顺序为 `[临时车 hash, 临时车 sorted, 登录车 hash, 登录车 sorted]`，ARGV[1] 为 TTL 秒数；逆序遍历临时车 sorted 还原加入顺序，同 SKU 数量叠加、勾选取并集，最后 `DEL` 临时车双 key 并 `EXPIRE` 登录车双 key。
+3. 通过 `stringRedisTemplate.execute(MERGE_CART_SCRIPT, keys, String.valueOf(CART_TTL_SECONDS))` 执行；脚本异常包装为 `CartServiceUnavailableException`，由熔断与 `CartDegradationHandler` 兜底。
+
+> **踩坑**：Spring Data Redis 的 `DefaultScriptExecutor` 用 `StringRedisSerializer` 序列化 ARGV，传 `Integer` 会抛 `ClassCastException: java.lang.Integer cannot be cast to java.lang.String`，TTL 必须传 `String.valueOf(...)`。此前解锁脚本只传 UUID 字符串才未触发该问题。
+
+**验证**（实测通过）：
 
 ```bash
-# 并发两次访问购物车页，观察登录车数量是否只叠加一次
-seq 1 2 | xargs -P 2 -I{} curl -s -o /dev/null -w "%{http_code}\n" \
-  -H 'Cookie: user-key=<临时车key>' http://127.0.0.1:8081/shop/cart/index
-redis-cli hgetall cart:<userId>        # 数量应为合并一次的结果
-redis-cli exists cart:<userKey>        # 应为 0
-redis-cli exists cart:merge:<userId>:<userKey>   # 应为 0（锁已释放）
+# 造登录车 skuId=1 number=3 price="2899.50"、临时车 skuId=1 number=2 price="2899.50" + skuId=2 price="0.01"
+seq 1 20 | xargs -P 20 -I{} curl -s -o /dev/null -w "%{http_code}\n" \
+  -H 'userId: 99' -H 'Cookie: user-key=tt-lua' http://127.0.0.1:9005/shop/cart/index
+# 结果：20 个 200 且无降级页；cart:99 中 skuId=1 number=5/check=true/price="2899.50"，
+# skuId=2 price="0.01" 原样透传；临时车 exists=0；TTL 均为 2592000
+redis-cli hget cart:99 1
+redis-cli exists cart:tt-lua cart:tt-lua:sorted
+redis-cli ttl cart:99 cart:99:sorted
 ```
 
 ---
