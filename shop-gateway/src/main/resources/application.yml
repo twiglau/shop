@@ -25,6 +25,12 @@ spring:
           predicates:
             - Path=/shop/list
 
+        # 购物车 Web（支持未登录临时车，不强制登录）
+        - id: shop-product-cart-web
+          uri: lb://shop-product-cart-web
+          predicates:
+            - Path=/shop/cart/**
+
         # 用户服务（会员查询，供后续模块使用）
         - id: shop-user-provider
           uri: lb://shop-user-provider
@@ -51,7 +57,7 @@ eureka:
   instance:
     prefer-ip-address: true
 
-# 必须登录才能访问的路径（子串匹配）；当前 cart/order 尚未搭建，先预留
+# 必须登录才能访问的路径（子串匹配）；购物车允许未登录临时车，暂只拦截订单
 required:
   login:
     paths: ${REQUIRED_LOGIN_PATHS:/shop/order}

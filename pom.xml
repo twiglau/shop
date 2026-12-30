@@ -55,6 +55,7 @@
         <module>shop-gateway</module>
         <module>shop-auth-web</module>
         <module>shop-static-resources</module>
+        <module>shop-product-cart-web</module>
     </modules>
 
     <dependencyManagement>
