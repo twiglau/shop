@@ -7,11 +7,11 @@ spring:
   cloud:
     gateway:
       routes:
-        # 认证模块：登录页、登录提交、首页
+        # 认证模块：登录页、登录提交、退出登录（首页已迁到 shop-product-search-web）
         - id: shop-auth-web
           uri: lb://shop-auth-web
           predicates:
-            - Path=/shop/auth,/shop/login,/shop/index,/shop/logout
+            - Path=/shop/auth,/shop/login,/shop/logout
 
         # 商品详情页
         - id: shop-product-detail-web
@@ -19,11 +19,11 @@ spring:
           predicates:
             - Path=/shop/product/**
 
-        # 商品搜索列表页
+        # 首页与商品搜索列表页
         - id: shop-product-search-web
           uri: lb://shop-product-search-web
           predicates:
-            - Path=/shop/list
+            - Path=/shop/index,/shop/list
 
         # 购物车 Web（支持未登录临时车，不强制登录）
         - id: shop-product-cart-web
