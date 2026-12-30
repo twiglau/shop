@@ -146,10 +146,10 @@ return cartItems.stream()
 | --- | --- | --- | --- |
 | 9.1 过期时间 | `cart:{key}` 与 `:sorted` 均未设 TTL | 每次写操作后滑动刷新 30 天 TTL，与 `user-key` cookie 对齐 | 已实现 |
 | 9.2 合并原子性 | `mergeTempCart` 多次 `hget`/`hset`/`lpush`/`del`，非原子 | 加分布式锁 + Lua 原子释放，配合「合并后删临时车」保证幂等 | 已实现 |
-| 9.3 持久化与降级 | Docker Redis 未显式开 AOF；`RedisUtils` 异常时静默返回 false | 开启 AOF 持久化（已实现）；显式失败提示 + 超时与熔断降级（待做） | 部分实现 |
+| 9.3 持久化与降级 | Docker Redis 未显式开 AOF；`RedisUtils` 异常时静默返回 false | AOF 持久化 + 显式失败提示 + Redis 超时与 Resilience4j 熔断降级 | 已实现 |
 | 大 key | 单用户购物车条目有限，风险低 | 如需支持超大购物车，可限制单车上限 | 仅建议 |
 
-> 已落地项验证于 2026-12-30：TTL 均为 2592000 秒；4 并发合并后数量只叠加一次且锁已释放；AOF 开启后重启 Redis 购物车数据不丢。
+> 已落地项验证于 2026-12-30：TTL 均为 2592000 秒；4 并发合并后数量只叠加一次且锁已释放；AOF 开启后重启 Redis 购物车数据不丢；停 Redis 后页面返回友好提示、熔断 OPEN 毫秒级降级、结算接口 503，恢复后半开探测自动闭合。
 
 ### 9.1 给购物车 key 设 TTL（滑动过期）
 
@@ -251,7 +251,7 @@ redis-cli exists cart:merge:<userId>:<userKey>   # 应为 0（锁已释放）
 
 ### 9.3 Redis 持久化与故障降级
 
-> **当前状态：AOF 持久化已实现**（`deploy/infra/docker-compose.yml`）；显式失败提示与超时/熔断降级待做。
+> **当前状态：已全部实现**——AOF 见 `deploy/infra/docker-compose.yml`；显式失败提示与超时/熔断降级见下文及 `CartServiceUnavailableException`、`ProductCartServiceImpl`、`ProductCartController`、`error.html`。
 
 **问题根因**：
 - `deploy/infra/docker-compose.yml` 中 Redis 服务已挂载 `redis-data:/data`，但未显式开启 AOF，默认只做 RDB 快照，容器异常重启时可能丢失最近一次快照之后的写入；
@@ -282,40 +282,49 @@ redis-cli info persistence | grep -E 'aof_enabled|aof_last_bgrewrite_status'
 
 **处理二：显式失败提示，消除静默异常**
 
-在 `ProductCartServiceImpl` 中对关键写操作检查 `RedisUtils` 返回值，失败时抛业务异常而非继续：
+`RedisUtils` 内部吞掉异常并返回 `false` / `null`，上层无法区分「无数据」与「Redis 挂了」。因此：
 
-```java
-if (!redisUtils.hset(cartKey, field, gson.toJson(cartItem))
-        || !redisUtils.lpush(sortedKey(cartKey), field)) {
-    throw new IllegalStateException("购物车服务暂时不可用，请稍后重试");
-}
-```
+1. `ProductCartServiceImpl` 注入 `StringRedisTemplate` 提供 `assertRedisAvailable()`，在每个业务入口发一次轻量 `hasKey("cart:health")` 探活，连接失败/超时直接抛自定义异常 `CartServiceUnavailableException`；
+2. 关键写操作再检查 `RedisUtils.hset` / `lpush` 返回值，false 时同样抛该异常；
+3. `ProductCartController` 用 `@ExceptionHandler(CartServiceUnavailableException.class)` 统一渲染 `templates/error.html`（带 `errorMsg` 与返回首页链接），对用户显示「购物车服务暂时不可用，请稍后重试」，而不是静默空车或 500 堆栈；
+4. 结算接口 `getCheckedCartItems` 单独捕获该异常并抛 `ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)`，让 Feign 调用方收到 503，避免把空列表当成「没有勾选商品」下单。
 
-在 `ProductCartController` 捕获该异常，返回友好提示（页面可复用 `errorMsg` 机制或跳错误页），不让用户看到空车或 500 堆栈。
+> **踩坑**：降级响应统一放在 `CartDegradationHandler`（`@ControllerAdvice(assignableTypes = ProductCartController.class)`），捕获 `CartServiceUnavailableException` 与熔断 OPEN 抛出的 `CallNotPermittedException`：页面请求渲染 `error.html`，`/getCheckedCartItems` 返回 503。结算分支必须**直接返回 `ResponseEntity.status(503)`**，不能在 `@ExceptionHandler` 内部抛 `ResponseStatusException`——Spring 会把它当作「异常处理器本身失败」而返回 500，不会交给 `ResponseStatusExceptionResolver`。
 
-**处理三：超时与熔断降级**
+**处理三：Redis 超时与 Resilience4j 熔断降级**
 
-1. `shop-product-cart-web/src/main/resources/application.yml` 补 Redis 超时，避免 Redis 卡顿时请求长时间挂起：
+1. `shop-product-cart-web/pom.xml` 引入 `commons-pool2`、`spring-boot-starter-aop`、`resilience4j-spring-boot2:1.7.0`（适配 Spring Boot 2.7）。
+2. `application.yml` 配置超时与连接池：
 
 ```yaml
 spring:
   redis:
-    timeout: 2s
+    timeout: ${REDIS_TIMEOUT:2s}
     lettuce:
       pool:
         max-active: 16
         max-idle: 8
+        min-idle: 2
+        max-wait: 1s
 ```
 
-2. 正式环境引入 Resilience4j（或 Sentinel），对 `IProductCartService` 的读方法加熔断与 fallback：Redis 连续失败达到阈值后快速返回空车 + 提示「购物车暂不可用，请稍后重试」，同时避免线程堆积拖垮整个 cart-web；Redis 恢复后半开探测自动闭合。
+3. `ProductCartServiceImpl` 的 6 个 public 方法只加 `@CircuitBreaker(name = "cartRedis")`（不配 `fallbackMethod`），内部互相调用抽成私有方法（`doGetUserCart` / `doDeleteCartItemBySkuId`），避免同一次请求被重复计数。
+4. 降级逻辑独立在 `CartDegradationHandler`：用 `@ControllerAdvice(assignableTypes = ProductCartController.class)` 限定作用域，统一捕获 `CartServiceUnavailableException` 和 `CallNotPermittedException`；业务异常 `IllegalArgumentException` 不被捕获，仍由控制器 redirect。
+5. `resilience4j.circuitbreaker.instances.cartRedis` 配置：`minimumNumberOfCalls: 5`、`failureRateThreshold: 50`、`slidingWindowSize: 10`、`waitDurationInOpenState: 15s`、`permittedNumberOfCallsInHalfOpenState: 3`、`automaticTransitionFromOpenToHalfOpenEnabled: true`，并配 `ignoreExceptions: java.lang.IllegalArgumentException`（只排除熔断统计）。
 
-**验证降级**：
+> **踩坑**：Resilience4j 1.7 的 `fallbackMethod` 只能按方法名在当前被代理的 Service 类内查找，不支持 `类名.方法名` 或指定外部 Bean，因此不能把 fallback 方法直接挪到独立类。改为不配 `fallbackMethod` + 全局 `@ControllerAdvice` 后，降级响应完全集中在一个类里，ServiceImpl 只保留熔断接入点。
+
+**验证降级**（已实测通过）：
 
 ```bash
 docker compose -f deploy/infra/docker-compose.yml stop redis
-curl -i --max-time 5 http://127.0.0.1:8081/shop/cart/index
-# 期望：5 秒内返回友好错误提示，而不是长时间等待或 500 堆栈
+# 页面：返回 error.html，含「购物车服务暂时不可用，请稍后重试」；连续失败后熔断 OPEN，响应时间降至毫秒级
+curl -i --max-time 5 http://127.0.0.1:9005/shop/cart/index
+# 结算接口：HTTP 503
+curl -i --max-time 5 -X POST -H 'Content-Type: application/json' \
+  -d '{"userId":"1"}' http://127.0.0.1:9005/shop/cart/getCheckedCartItems
 docker compose -f deploy/infra/docker-compose.yml start redis
+# 等待 15s 后 HALF_OPEN 探测成功自动闭合，页面与结算恢复正常
 ```
 
 ---
