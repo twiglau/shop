@@ -35,8 +35,6 @@
         </div>
 
         <div class="si_bom1 tab" style="display: block;">
-            <div class="error" th:style="${#strings.isEmpty(errorMsg)} ? 'display:none' : 'display:block'" th:text="${errorMsg}">请输入账户名和密码</div>
-
             <form id="loginForm" name="loginForm" action="/shop/auth" method="post">
                 <ul>
                     <li class="top_1">
@@ -53,7 +51,8 @@
 <!--                        <a href="">忘记密码</a>-->
 <!--                    </li>-->
                     <li class="ent">
-                        <button id="btn2" type="button" class="btn2"><a href="javascript:loginForm.submit();" class="a">登
+                        <div class="error" th:style="${#strings.isEmpty(errorMsg)} ? 'display:none' : 'display:block'" th:text="${errorMsg}">请输入账户名和密码</div>
+                        <button id="btn2" type="button" class="btn2"><a href="javascript:void(0);" onclick="checkLogin()" class="a">登
                             &nbsp; &nbsp;录</a></button>
                     </li>
 

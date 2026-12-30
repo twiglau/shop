@@ -205,20 +205,27 @@ header .top-1 span {
     position: relative;
 }
 
-.top-3 #sign .si_bom1 .error {
+.top-3 #sign .si_bom1 ul li.ent {
+    position: relative;
+}
+
+/* 错误提示框：贴在登录按钮正上方、水平居中，不占用表单流、不影响按钮位置 */
+.top-3 #sign .si_bom1 ul li.ent .error {
     position: absolute;
-    top: -25px;
-    left: 30px;
+    bottom: 100%;
+    margin-bottom: 1px;
+    left: 50%;
+    transform: translateX(-50%);
     z-index: 111;
+    white-space: nowrap;
     font-size: 12px;
     color: #e4393c;
-    padding-left: 30px;
+    padding: 3px 12px;
     border: 1px solid #faccc6;
     line-height: 20px;
-    height: 20px;
-    padding-right: 85px;
     background: #ffebeb;
     display: none;
+    box-sizing: border-box;
 }
 
 .top-3 #sign .si_bom1 .error div {
