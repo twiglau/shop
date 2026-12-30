@@ -80,7 +80,7 @@ public class ProductCartController {
         return "redirect:" + baseUrl + "/shop/cart/index";
     }
 
-    /** 供订单模块通过 Feign 调用：获取已勾选购物项并刷新实时价 */
+    /** 供订单模块通过 Feign 调用：获取已勾选购物项并刷新实时价；降级响应由 CartDegradationHandler 统一处理 */
     @PostMapping("/getCheckedCartItems")
     @ResponseBody
     public List<CartItem> getCheckedCartItems(@RequestBody UserInfo userInfo) {
