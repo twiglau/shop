@@ -1,6 +1,7 @@
 package org.twiglau.shop.productsearchweb.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.util.CollectionUtils;
@@ -29,6 +30,10 @@ public class ShopProductSearchController {
     private final ShopSearchClient shopSearchClient;
     private final ProductClient productClient;
 
+    /** 列表页跳转商品详情页的基地址，来自 application.yml 的 shop.product-detail-base-url */
+    @Value("${shop.product-detail-base-url}")
+    private String productDetailBaseUrl;
+
     @GetMapping("/index")
     public String index() {
         return "index";
@@ -42,6 +47,8 @@ public class ShopProductSearchController {
         // 2. 将 pageResult 和 shopSearchQuery 放入 model 域
         model.addAttribute("pageResult", pageResult);
         model.addAttribute("shopSearchQuery", shopSearchQuery);
+        // 供模板拼接详情页链接，避免在模板里写死 host:port
+        model.addAttribute("productDetailBaseUrl", productDetailBaseUrl);
 
         // 3. 根据聚合得到的 valueIds 查询所有属性名和属性值
         List<Integer> valueIds = pageResult == null || CollectionUtils.isEmpty(pageResult.getValueIds())

@@ -51,6 +51,7 @@
         <module>shop-search-provider</module>
         <module>shop-product-search-web</module>
         <module>shop-sync-consumer</module>
+        <module>shop-product-detail-web</module>
     </modules>
 
     <dependencyManagement>

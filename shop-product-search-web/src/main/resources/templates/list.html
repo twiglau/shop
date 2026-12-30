@@ -377,7 +377,7 @@
 <script th:inline="javascript">
     function item(skuid) {
         console.log("skuid:" + skuid);
-        window.location.href = "http://localhost:8081/shop/product/" + skuid + ".html";
+        window.location.href = [[${productDetailBaseUrl}]] + "/shop/product/" + skuid + ".html";
     }
 
     function searchList() {
