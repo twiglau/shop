@@ -18,6 +18,7 @@ import org.twiglau.shop.common.pojo.BaseCatalog2;
 import org.twiglau.shop.common.pojo.BaseCatalog3;
 import org.twiglau.shop.common.pojo.Member;
 import org.twiglau.shop.common.pojo.SkuInfo;
+import org.twiglau.shop.common.vo.CatalogNode;
 import org.twiglau.shop.common.vo.PageResult;
 import org.twiglau.shop.common.vo.ShopSearchQuery;
 
@@ -51,21 +52,21 @@ public class ShopProductSearchController {
         this.memberClient = memberClient;
     }
 
-    /** 首页：真实一级分类 + 推荐商品 + 顶部会员信息 */
+    /** 首页：完整三级分类树（hover 展示二/三级）+ 推荐商品 + 顶部会员信息 */
     @GetMapping("/index")
     public String index(@RequestHeader(value = "userId", required = false) String userId, Model model) {
-        List<BaseCatalog1> catalog1List;
+        List<CatalogNode> catalogTree;
         List<SkuInfo> productList;
         try {
-            catalog1List = productCategoryClient.getCatalog1();
+            catalogTree = productCategoryClient.getCatalogTree();
             productList = skuClient.findHomeSkuList(12);
         } catch (Exception e) {
             // 商品服务暂不可用时首页降级为空分类/空商品，避免整页 500
             log.warn("查询首页分类或推荐商品失败", e);
-            catalog1List = Collections.emptyList();
+            catalogTree = Collections.emptyList();
             productList = Collections.emptyList();
         }
-        model.addAttribute("catalog1List", catalog1List);
+        model.addAttribute("catalogTree", catalogTree);
         model.addAttribute("productList", productList);
         model.addAttribute("member", loadMember(userId));
         return "index";
