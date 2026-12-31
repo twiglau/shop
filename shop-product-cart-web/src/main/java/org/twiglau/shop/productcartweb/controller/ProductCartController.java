@@ -79,26 +79,29 @@ public class ProductCartController {
         return "index";
     }
 
-    @GetMapping("/checkCartItem")
+    /** 勾选 / 取消勾选：有副作用，使用 POST 并走 PRG 回购物车页 */
+    @PostMapping("/checkCartItem")
     public String checkCartItem(HttpServletRequest request, Long skuId, Integer check) {
         productCartService.checkCartItem(userInfo(request), skuId, check);
         return "redirect:" + baseUrl + "/shop/cart/index";
     }
 
-    @GetMapping("/changeNumber")
+    /** 修改数量（非 AJAX 回退入口）：有副作用，使用 POST */
+    @PostMapping("/changeNumber")
     public String changeNumber(HttpServletRequest request, Long skuId, Integer number) {
         productCartService.changeCartItemNumber(userInfo(request), skuId, number);
         return "redirect:" + baseUrl + "/shop/cart/index";
     }
 
-    @GetMapping("/deleteCartItem")
+    /** 删除购物项：有副作用，使用 POST */
+    @PostMapping("/deleteCartItem")
     public String deleteCartItem(HttpServletRequest request, Long skuId) {
         productCartService.deleteCartItemBySkuId(userInfo(request), skuId);
         return "redirect:" + baseUrl + "/shop/cart/index";
     }
 
     /** 数量步进器 AJAX 更新：返回服务端最新数量、小计与整车汇总，避免整页刷新 */
-    @GetMapping("/changeNumberAjax")
+    @PostMapping("/changeNumberAjax")
     @ResponseBody
     public Map<String, Object> changeNumberAjax(HttpServletRequest request, Long skuId, Integer number) {
         UserInfo userInfo = userInfo(request);

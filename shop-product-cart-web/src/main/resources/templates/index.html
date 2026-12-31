@@ -245,8 +245,20 @@
     }
 
 
+    /** 构造一个隐藏表单并用 POST 提交，替代带副作用的 GET 跳转，后端 PRG 后回到购物车页 */
+    function postCart(url, params) {
+        var $form = $("<form method='post'></form>").attr("action", url);
+        $.each(params || {}, function (name, value) {
+            $("<input type='hidden'>").attr("name", name).val(value).appendTo($form);
+        });
+        $form.appendTo("body").submit();
+    }
+
     function checkCartItem(obj) {
-        window.location.href = "/shop/cart/checkCartItem?skuId=" + $(obj).val() + "&check=" + ($(obj).prop("checked") ? 1 : 0);
+        postCart("/shop/cart/checkCartItem", {
+            skuId: $(obj).val(),
+            check: $(obj).prop("checked") ? 1 : 0
+        });
     }
 
 
@@ -491,10 +503,10 @@
             return;
         }
         setStepperBusy($box, true);
-        $.getJSON("/shop/cart/changeNumberAjax", {
+        $.post("/shop/cart/changeNumberAjax", {
             skuId: $box.attr("data-sku-id"),
             number: next
-        }).done(function (res) {
+        }, null, "json").done(function (res) {
             $box.attr("data-number", res.number);
             $box.find(".js-num").val(res.number);
             var $row = $box.closest("ol");
@@ -575,7 +587,7 @@
         $(".One_mb").hide();
         $(".One_isDel").hide();
         if (skuId) {
-            window.location.href = "/shop/cart/deleteCartItem?skuId=" + skuId;
+            postCart("/shop/cart/deleteCartItem", {skuId: skuId});
         }
     });
     /*    //页面滚动删除去结算固定定位隐藏
