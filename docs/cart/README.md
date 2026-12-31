@@ -71,11 +71,51 @@ flowchart TD
 | --- | --- |
 | `addToCart` | `hget` 判断同 SKU：不存在则调 `SKUClient.findBySkuInfoId()` 生成 `CartItem`；存在则数量累加并 `lrem(sorted, field)` 去重；最后 `hset` + `lpush` |
 | `checkCartItem` | `hget` → 改 `check` → `hset` |
-| `changeCartItemNumber` | `hget` → 改 `number` → `hset`；`number <= 0` 时走删除 |
+| `changeCartItemNumber` | `hget` → 改 `number` → `hset`；数量限制在 1~99，`number < 1` 不处理（删除只走 `deleteCartItemBySkuId`） |
 | `deleteCartItemBySkuId` | `hdel` + `lrem(sorted, skuId)` |
 | `getUserCart` | 登录先 `mergeTempCart`，再 `listAll(sorted)` 顺序遍历并逐个 `hget` 拼成 `Cart` |
 
 > `lrem(key, 0, value)` 中 count=0 表示删除列表中所有匹配值，配合 `lpush` 保证同一 skuId 在 sorted 里只出现一次。
+
+### 4.1 为什么需要 Hash + List 双结构
+
+一句话：**Hash 存「每个 SKU 的购物项数据」，List 存「SKU 的展示顺序」**；两者各司其职，又不能互相替代。
+
+**为什么 Hash 不够**：购物车的本质是 `skuId -> CartItem` 映射，按 `skuId` 查改删正好是 Hash field 操作（O(1)）；但 Redis Hash **不保证 field 顺序**（`HKEYS` 返回顺序不可依赖），只用 Hash 无法稳定还原用户先加/后加的顺序，合并临时车、删除再加购后顺序会乱。
+
+**为什么 List 不够**：List 能保序（`LPUSH` / `LRANGE` / `LREM`），但按下标访问：
+
+- 要改某个 `skuId` 的数量，得先 `LRANGE` 全量扫描找位置再 `LSET`，O(n)；
+- 把完整 `CartItem` JSON 塞进 List，改一个字段也要整串读改写，去重、合并容易产生重复元素或下标错乱。
+
+**两个 key 的分工**：
+
+| key | 类型 | 内容 | 承担的操作 |
+| --- | --- | --- | --- |
+| `cart:{key}` | Hash | `field = skuId`，`value = CartItem JSON` | 按 SKU 精确 `HGET` / `HSET` / `HDEL`，O(1) |
+| `cart:{key}:sorted` | List | 只存 `skuId` 字符串 | `LRANGE` 读展示顺序；`LREM` + `LPUSH` 去重并把新加商品放最前 |
+
+**典型读写流程**：
+
+- **读购物车**：先 `LRANGE cart:{key}:sorted 0 -1` 拿顺序，再逐个 `HGET cart:{key} skuId` 拼出 `CartItem`。
+- **加购**：`HGET` 判断是否已有；`HSET` 写数据；`LREM` 删旧位置后 `LPUSH` 放最前，保证 List 不重复。
+- **改数量 / 勾选**：只动 Hash 对应 field；删除时再 `LREM` 去掉 List 里的 skuId。
+- **合并临时车**：Lua 脚本同时操作两组 key（读临时车 sorted → 合并写登录车 Hash → 更新登录车 sorted → 删临时车），整段原子执行，保证两个结构一致。
+
+**为什么不用别的方案**：
+
+| 替代方案 | 问题 |
+| --- | --- |
+| 只用 Hash + 在 `CartItem` 里加 `addTime` 字段 | 每次展示要全量 `HGETALL` 再在 Java 排序，改顺序/大数据量不划算 |
+| 只用 List 存完整 `CartItem` JSON | 按 skuId 更新要遍历查找，去重和合并都麻烦 |
+| 用 ZSet（`score = 加入时间`）代替 List | 可行，`ZADD/ZREM/ZRANGE` 也能排序且 member 唯一自动去重；本项目用 List 更直观，但需手工 `LREM` 防重复 |
+| 整个购物车存一个 JSON 字符串 | 每次改数量都要读整个 JSON 再写回，并发下易覆盖，需要额外版本控制 |
+
+**代价与注意点**：
+
+- **双 key 同步**：Hash 写了但 List 没更新，会出现“有数据没展示”或“有顺序没数据”；单条写操作按顺序同时维护两个 key，批量合并放进 Lua 脚本一次完成。
+- **TTL 一起刷**：每次写购物车后对 `cart:{key}` 与 `cart:{key}:sorted` 都 `EXPIRE` 30 天。
+- **`sorted` 其实是 List 不是 ZSet**：命名沿用常见购物车示例，只存顺序；后续若需按“最近修改时间”重排，换成 ZSet 更合适。
 
 ---
 
@@ -99,10 +139,12 @@ flowchart TD
 
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
-| `POST` | `/addToCart` | 详情页加购，返回 `success` 页 |
+| `POST` | `/addToCart` | 详情页加购；成功走 PRG：302 跳转 `/shop/cart/addSuccess?skuId=...`，失败 302 回 `/shop/cart/index` |
+| `GET` | `/addSuccess?skuId=` | 加购成功页（PRG 落地页），按 skuId 查购物车展示商品、数量、小计；刷新幂等 |
 | `GET` | `/index` | 购物车首页，登录用户触发合并 |
 | `GET` | `/checkCartItem?skuId=&check=` | 勾选 / 取消勾选 |
-| `GET` | `/changeNumber?skuId=&number=` | 修改数量，`<=0` 删除 |
+| `GET` | `/changeNumber?skuId=&number=` | 修改数量（1~99），非 AJAX 回退入口 |
+| `GET` | `/changeNumberAjax?skuId=&number=` | 数量步进器 AJAX 接口，返回 `{number, subtotal, totalNumber, totalPrice}`；降级返回 JSON 503 |
 | `GET` | `/deleteCartItem?skuId=` | 删除单个购物项 |
 | `POST` | `/getCheckedCartItems` | 供订单模块 Feign 调用，入参 `UserInfo`，返回已勾选购物项 |
 
