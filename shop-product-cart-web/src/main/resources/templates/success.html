@@ -1,106 +1,75 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="utf-8"/>
-    <title></title>
-    <script type="text/javascript" src="/js/jquery-3.1.1.min.js"></script>
-    <script type="text/javascript" src="/bootstrap/js/bootstrap.js"></script>
-    <script type="text/javascript" src="/js/swiper.min.js"></script>
-    <link rel="stylesheet" type="text/css" href="/css/swiper.min.css"/>
-    <link rel="stylesheet" type="text/css" href="/bootstrap/css/bootstrap.css"/>
-    <link rel="stylesheet" type="text/css" href="/css/success.css"/>
-
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>商品已成功加入购物车</title>
+    <link rel="stylesheet" href="/css/success-page.css"/>
 </head>
-
 <body>
-<!--头部-->
-<div class="alert-info">
-    <div class="hd_wrap_top">
-        <ul class="hd_wrap_left">
-            <li class="hd_home"><i class="glyphicon glyphicon-home"></i>
-                <a href="/javascript:;">京东首页</a>
-            </li>
-
-        </ul>
-
-        <ul class="hd_wrap_right">
-            <li class="forel">
-                <a th:if="${#strings.isEmpty(userInfo.username)}" th:href="@{/shop/login}" class="link_login">你好,请登录</a>&nbsp;
-                <a th:if="${#strings.isEmpty(userInfo.username)}" href="/javascript:;" class="link_regist">免费注册</a>
-                <a th:if="${not #strings.isEmpty(userInfo.username)}" style="color:red" href="#" th:text="'你好,'+${userInfo.username}"></a>
-            </li>
-            <li class="spacer"></li>
-
-            <li>
-                <a href="/javascript:;">我的订单</a>
-            </li>
-
-
-        </ul>
-
+<header class="sp-header">
+    <div class="sp-wrap sp-header-inner">
+        <a class="sp-brand" th:href="@{/shop/index}">
+            <img src="/img/logo.jpg" alt="商城"/>
+            <span class="sp-divider">|</span>
+            <span>购物车</span>
+        </a>
+        <nav class="sp-nav">
+            <a th:href="@{/shop/index}">首页</a>
+            <a th:href="@{/shop/cart/index}" class="sp-nav-strong">我的购物车</a>
+            <span th:if="${userInfo == null or #strings.isEmpty(userInfo.username)}">
+                <a th:href="@{/shop/login}">你好，请登录</a>
+            </span>
+            <span th:if="${userInfo != null and not #strings.isEmpty(userInfo.username)}">
+                <span th:text="'你好，' + ${userInfo.username}">你好</span>
+                <a th:href="@{/shop/logout}">退出</a>
+            </span>
+        </nav>
     </div>
-</div>
+</header>
 
-<div class="nav-tabs-justified">
-    <div class="nav_wrap">
-
-        <div class="nav_top">
-            <div class="nav_top_one">
-                <a href="/#"><img src="/img/logo.jpg" style="height:68px;width:180px;"/></a>
+<main class="sp-wrap sp-main">
+    <div class="sp-card">
+        <div class="sp-result">
+            <span class="sp-icon">✓</span>
+            <div>
+                <h1>商品已成功加入购物车</h1>
+                <p>您可以前往购物车修改数量，或继续挑选其他商品。</p>
             </div>
-            <div class="nav_top_two"><input type="text"/>
-                <button>搜索</button>
-            </div>
-
-
         </div>
 
-    </div>
-</div>
-
-<div class="main">
-
-    <div class="success-wrap">
-        <div class="w" id="result">
-            <div class="m succeed-box">
-                <div class="mc success-cont">
-                    <div class="success-lcol">
-                        <div class="success-top"><b class="succ-icon"></b>
-                            <h3 class="ftx-02">商品已成功加入购物车</h3></div>
-                        <div class="p-item">
-                            <div class="p-img">
-                                <a href="/javascript:;" target="_blank"><img style="height: 60px;width:60px;"
-                                                                             th:src="${cartItem?.skuDefaultImg}"
-                                                                             src="/img/shop1.jpg"></a>
-                            </div>
-                            <div class="p-info">
-                                <div class="p-name">
-                                    <a th:href="'/shop/product/'+${cartItem?.skuId}+'.html'"
-                                       th:text="${cartItem?.skuName}">TCL 55A950C 55英寸32核人工智能 HDR曲面超薄4K电视金属机身（枪色）</a>
-                                </div>
-                                <div class="p-extra"><span class="txt" th:text="'数量：'+${cartItem.number}">  数量：1</span></div>
-                            </div>
-                            <div class="clr"></div>
-                        </div>
-                    </div>
-                    <div class="success-btns success-btns-new">
-                        <div class="success-ad">
-                            <a href="/#none"></a>
-                        </div>
-                        <div class="clr"></div>
-                        <div class="bg_shop">
-                            <a class="btn-tobback"
-                               th:href="'/shop/product/'+${cartItem?.skuId}+'.html'">查看商品详情</a>
-                            <a class="btn-addtocart" href="/shop/cart/index" id="GotoShoppingCart"><b></b>去购物车结算</a>
-                        </div>
-                    </div>
+        <div class="sp-product" th:if="${cartItem != null}">
+            <a class="sp-thumb" th:href="@{/shop/product/{id}.html(id=${cartItem.skuId})}">
+                <img th:src="${cartItem.skuDefaultImg}" alt="商品图片"/>
+            </a>
+            <div class="sp-info">
+                <a class="sp-name" th:href="@{/shop/product/{id}.html(id=${cartItem.skuId})}"
+                   th:text="${cartItem.skuName}">商品名称</a>
+                <div class="sp-attrs" th:if="${not #lists.isEmpty(cartItem.skuSaleAttrValueList)}">
+                    <span th:each="attr : ${cartItem.skuSaleAttrValueList}"
+                          th:text="${attr.saleAttrName} + '：' + ${attr.saleAttrValueName}">颜色：黑色</span>
+                </div>
+                <div class="sp-meta">
+                    <span>单价：<em th:text="'￥' + ${#numbers.formatDecimal(cartItem.price, 1, 2)}">￥0.00</em></span>
+                    <span>数量：<em th:text="${cartItem.number}">1</em></span>
+                    <span>小计：<em class="sp-subtotal"
+                                  th:text="'￥' + ${#numbers.formatDecimal(cartItem.subtotal, 1, 2)}">￥0.00</em></span>
                 </div>
             </div>
         </div>
+        <div class="sp-empty" th:if="${cartItem == null}">
+            该商品已不在购物车中，可能已被删除，请返回购物车查看。
+        </div>
+
+        <div class="sp-actions">
+            <a class="sp-btn sp-btn-primary" th:href="@{/shop/cart/index}">去购物车结算</a>
+            <a class="sp-btn sp-btn-default" th:href="@{/shop/index}">继续购物</a>
+            <a class="sp-link" th:if="${cartItem != null}"
+               th:href="@{/shop/product/{id}.html(id=${cartItem.skuId})}">查看商品详情</a>
+        </div>
     </div>
+</main>
 
-</div>
+<footer class="sp-wrap sp-footer">商品已成功加入购物车，可直接前往购物车结算。</footer>
 </body>
-<script type="text/javascript" src="/js/success.js"></script>
-
 </html>

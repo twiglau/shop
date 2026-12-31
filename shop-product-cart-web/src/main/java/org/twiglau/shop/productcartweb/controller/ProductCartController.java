@@ -37,19 +37,33 @@ public class ProductCartController {
         this.productCartService = productCartService;
     }
 
-    /** 加入购物车：详情页表单提交，成功后展示加购成功页 */
+    /** 加入购物车：成功后走 PRG 重定向到成功页，避免刷新重复提交 */
     @PostMapping("/addToCart")
-    public String addToCart(HttpServletRequest request, Long skuId, Integer num, Model model) {
+    public String addToCart(HttpServletRequest request, Long skuId, Integer num) {
         UserInfo userInfo = userInfo(request);
         try {
-            CartItem cartItem = productCartService.addToCart(userInfo, skuId, num);
-            model.addAttribute("cartItem", cartItem);
+            productCartService.addToCart(userInfo, skuId, num);
         } catch (IllegalArgumentException e) {
             log.warn("加购失败: {}", e.getMessage());
-            return "redirect:" + baseUrl + "/shop/cart/index";
+            return "redirect:/shop/cart/index";
         }
-        model.addAttribute("baseUrl", baseUrl);
+        // PRG：POST 只负责写购物车，成功页用 GET 展示，刷新不会重复加购
+        return "redirect:/shop/cart/addSuccess?skuId=" + skuId;
+    }
+
+    /** 加购成功页（PRG 落地页）：从购物车读取该 sku 的最新数量，幂等展示 */
+    @GetMapping("/addSuccess")
+    public String addSuccess(@RequestParam(value = "skuId", required = false) Long skuId,
+                             HttpServletRequest request, Model model) {
+        UserInfo userInfo = userInfo(request);
+        Cart cart = productCartService.getUserCart(userInfo);
+        CartItem cartItem = cart.getCartItems() == null ? null : cart.getCartItems().stream()
+                .filter(item -> skuId != null && skuId.equals(item.getSkuId()))
+                .findFirst()
+                .orElse(null);
+        model.addAttribute("cartItem", cartItem);
         model.addAttribute("userInfo", userInfo);
+        model.addAttribute("baseUrl", baseUrl);
         return "success";
     }
 
