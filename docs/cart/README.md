@@ -142,11 +142,26 @@ flowchart TD
 | `POST` | `/addToCart` | 详情页加购；成功走 PRG：302 跳转 `/shop/cart/addSuccess?skuId=...`，失败 302 回 `/shop/cart/index` |
 | `GET` | `/addSuccess?skuId=` | 加购成功页（PRG 落地页），按 skuId 查购物车展示商品、数量、小计；刷新幂等 |
 | `GET` | `/index` | 购物车首页，登录用户触发合并 |
-| `GET` | `/checkCartItem?skuId=&check=` | 勾选 / 取消勾选 |
-| `GET` | `/changeNumber?skuId=&number=` | 修改数量（1~99），非 AJAX 回退入口 |
-| `GET` | `/changeNumberAjax?skuId=&number=` | 数量步进器 AJAX 接口，返回 `{number, subtotal, totalNumber, totalPrice}`；降级返回 JSON 503 |
-| `GET` | `/deleteCartItem?skuId=` | 删除单个购物项 |
-| `POST` | `/getCheckedCartItems` | 供订单模块 Feign 调用，入参 `UserInfo`，返回已勾选购物项 |
+| `POST` | `/checkCartItem` | 勾选 / 取消勾选（表单参数 `skuId`、`check`），302 回购物车页 |
+| `POST` | `/changeNumber` | 修改数量（1~99），非 AJAX 回退入口 |
+| `POST` | `/changeNumberAjax` | 数量步进器 AJAX 接口，返回 `{number, subtotal, totalNumber, totalPrice}`；降级返回 JSON 503 |
+| `POST` | `/deleteCartItem` | 删除单个购物项 |
+| `POST` | `/getCheckedCartItems` | 供订单模块 Feign 调用，入参 `UserInfo`，返回已勾选购物项；不走同源校验 |
+
+### 6.1 写接口的 POST 化与同源校验（CSRF 防护）
+
+> 完整的判定规则、字段定义、场景对照与验证命令见 [same-origin-check.md](same-origin-check.md)。
+
+- **有副作用的接口一律 POST**：`checkCartItem`、`changeNumber`、`changeNumberAjax`、`deleteCartItem` 均为 `@PostMapping`，GET 访问返回 405；前端通过 `postCart(url, params)` 动态构造隐藏表单提交，AJAX 改数量用 `$.post(..., "json")`，不再用 `window.location.href` / `$.getJSON`。
+- **同源校验拦截器**：`SameOriginInterceptor` 注册在 `CartInterceptor` 之前，对 `/shop/cart/**` 的所有非 GET/HEAD/OPTIONS 请求检查：
+  1. `Sec-Fetch-Site: cross-site` 直接拒绝；
+  2. 取 `Origin` 头，缺失则回退 `Referer`；缺失或为 `null` 拒绝；
+  3. 解析来源的 authority，与请求 `Host` 头忽略大小写比较，不一致拒绝；
+  4. 校验失败返回 **403**：`/changeNumberAjax` 返回 JSON `{"message":"非法请求来源"}`，其他写接口返回纯文本提示。
+- **为什么能经网关通过**：网关开启 `PreserveHostHeader`，转发后 `Host` 仍是用户访问的网关地址（如 `127.0.0.1:8081`），与浏览器发送的同源 `Origin` 一致；直连 9005 时比较 `127.0.0.1:9005`。
+- **Feign 放行**：`/getCheckedCartItems` 是服务间调用，不带 `Origin/Referer`，且只读不改数据，拦截器中按 URI 后缀单独放行。
+
+> 验证：GET 访问四个写接口均 405；POST 无来源、跨源 Origin、`Sec-Fetch-Site: cross-site` 均 403；同源 Origin/Referer 的 POST 正常执行并 302/200；Feign 结算接口无 Origin 仍返回 200。
 
 ---
 
