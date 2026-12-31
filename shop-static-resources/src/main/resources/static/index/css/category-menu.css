@@ -1,0 +1,101 @@
+/* 首页左侧分类 hover 面板：修正 GL.css 里 li a 白字继承与旧浮动排版 */
+
+/* li 不再作为定位上下文，让面板统一相对 .header_banner 绝对定位，始终对齐菜单顶部 */
+header .header_main .header_banner .header_main_left ul li {
+    position: static;
+}
+
+/* 面板：白底、固定尺寸、滚动、去掉旧 nth-child 的负 margin 偏移 */
+header .header_main .header_banner .header_main_left .header_li2 .header_main_left_main {
+    position: absolute;
+    left: 190px;
+    top: 0 !important;
+    margin-top: 0 !important;
+    width: 1000px;
+    height: 480px;
+    padding: 18px 24px;
+    background: #fff;
+    border-radius: 0 4px 4px 0;
+    box-shadow: 8px 8px 24px rgba(0, 0, 0, .12);
+    overflow-y: auto;
+    z-index: 200;
+}
+
+/* 二级分类一行 + 三级分类流式排列，两列对齐 */
+header .header_main .header_banner .header_main_left .header_li2 .header_main_left_main .header_ol {
+    display: grid;
+    grid-template-columns: 124px minmax(0, 1fr);
+    column-gap: 20px;
+    align-items: stretch;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow: visible;
+}
+
+header .header_main .header_banner .header_main_left .header_li2 .header_main_left_main .header_ol > a.aaa {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 8px 10px 8px 8px;
+    border-left: 3px solid transparent;
+    border-radius: 2px;
+    color: #333 !important;
+    font-size: 13px !important;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-decoration: none;
+    box-sizing: border-box;
+    transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+}
+
+header .header_main .header_banner .header_main_left .header_li2 .header_main_left_main .header_ol > a.aaa:hover {
+    color: #e4393c !important;
+    background: #fafafa;
+    border-left-color: #e4393c;
+}
+
+header .header_main .header_banner .header_main_left .header_li2 .header_main_left_main .header_ol > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+    height: auto !important;
+    min-height: 36px;
+    line-height: 1.8;
+    font-size: 12px;
+    margin: 0 !important;
+    padding: 8px 0;
+    border-bottom: 1px dashed #eee;
+    list-style: none;
+}
+
+header .header_main .header_banner .header_main_left .header_li2 .header_main_left_main .header_ol > li > a {
+    margin: 0 !important;
+    padding: 0 !important;
+    border-left: none !important;
+    color: #666 !important;
+    font-size: 12px !important;
+    line-height: 1.8;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: color .15s ease;
+}
+
+header .header_main .header_banner .header_main_left .header_li2 .header_main_left_main .header_ol > li > a:hover {
+    color: #e4393c !important;
+}
+
+/* 面板滚动条 */
+header .header_main .header_banner .header_main_left .header_li2 .header_main_left_main::-webkit-scrollbar {
+    width: 6px;
+}
+
+header .header_main .header_banner .header_main_left .header_li2 .header_main_left_main::-webkit-scrollbar-thumb {
+    background: #ddd;
+    border-radius: 3px;
+}
