@@ -1,11 +1,13 @@
 package org.twiglau.shop.common.feign;
 
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.twiglau.shop.common.pojo.BaseCatalog1;
 import org.twiglau.shop.common.pojo.BaseCatalog2;
 import org.twiglau.shop.common.pojo.BaseCatalog3;
+import org.twiglau.shop.common.vo.CatalogNode;
 
 import java.util.List;
 
@@ -28,4 +30,8 @@ public interface ProductCategoryClient {
     /** 查询某个二级分类下的三级分类 */
     @PostMapping("/shop/product/getCatalog3WithCat2Id")
     List<BaseCatalog3> getCatalog3WithCat2Id(@RequestParam("catalog2Id") Integer catalog2Id);
+
+    /** 查询完整三级分类树，首页 hover 面板一次取回避免 N+1 调用 */
+    @GetMapping("/shop/product/catalogTree")
+    List<CatalogNode> getCatalogTree();
 }
