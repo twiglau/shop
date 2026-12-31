@@ -501,9 +501,11 @@
             $row.find(".zj").text("￥" + Number(res.subtotal).toFixed(2));
             $(".One_ShopFootBuy .sumNum").text(res.totalNumber);
             $(".One_ShopFootBuy .fnt").text("￥" + Number(res.totalPrice).toFixed(2));
-        }).fail(function () {
+        }).fail(function (xhr) {
             $box.find(".js-num").val(previous);
-            showCartToast("数量更新失败，请稍后重试");
+            var message = xhr && xhr.responseJSON && xhr.responseJSON.message
+                ? xhr.responseJSON.message : "数量更新失败，请稍后重试";
+            showCartToast(message);
         }).always(function () {
             setStepperBusy($box, false);
         });

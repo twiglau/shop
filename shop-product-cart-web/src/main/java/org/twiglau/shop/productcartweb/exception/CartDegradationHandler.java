@@ -50,4 +50,19 @@ public class CartDegradationHandler {
         model.addAttribute("baseUrl", baseUrl);
         return "error";
     }
+
+    /**
+     * 参数或业务校验失败：AJAX/结算接口返回 JSON 400，页面请求回购物车首页。
+     */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public Object handleIllegalArgument(IllegalArgumentException e, HttpServletRequest request) {
+        log.warn("购物车请求校验失败: uri={}, reason={}", request.getRequestURI(), e.getMessage());
+        if (request.getRequestURI().endsWith("/changeNumberAjax")
+                || request.getRequestURI().endsWith("/getCheckedCartItems")) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Collections.singletonMap("message", e.getMessage()));
+        }
+        return "redirect:" + baseUrl + "/shop/cart/index";
+    }
 }

@@ -33,6 +33,7 @@ import java.util.stream.Collectors;
 /**
  * 购物车服务实现：未登录用 cart:{userKey}，登录后用 cart:{userId}，
  * 首次访问登录车时把临时车合并进来（同 SKU 数量叠加、顺序重排、删除临时车）。
+ * <p>所有写操作均通过 Lua 脚本在 Redis 内原子完成，避免并发读改写导致数量丢失或 Hash/List 不一致。</p>
  */
 @Service
 public class ProductCartServiceImpl implements IProductCartService {
@@ -50,17 +51,30 @@ public class ProductCartServiceImpl implements IProductCartService {
      * 严格原子的临时车合并脚本：Redis 单线程执行「读临时车 sorted + 逐项合并 + 写登录车 + 删临时车」，
      * 天然原子且幂等，无需分布式锁。脚本正文见 resources/scripts/merge_cart.lua：
      * KEYS[1]=临时车 hash, KEYS[2]=临时车 sorted, KEYS[3]=登录车 hash, KEYS[4]=登录车 sorted；
-     * ARGV[1]=购物车 TTL（秒）。
-     * <p>精度说明：Java 侧把 BigDecimal 序列化为字符串，Lua cjson 原样透传，避免 double 精度损失；
-     * 新商品直接透传原始 JSON，不经过 cjson.encode。</p>
+     * ARGV[1]=购物车 TTL（秒），ARGV[2]=单商品数量上限。
      */
-    private static final DefaultRedisScript<Long> MERGE_CART_SCRIPT = new DefaultRedisScript<>();
+    private static final DefaultRedisScript<Long> MERGE_CART_SCRIPT =
+            loadScript("scripts/merge_cart.lua", Long.class);
 
-    static {
-        // 指定 classpath 路径即可，首次执行时读取并缓存脚本 SHA1
-        MERGE_CART_SCRIPT.setLocation(new ClassPathResource("scripts/merge_cart.lua"));
-        MERGE_CART_SCRIPT.setResultType(Long.class);
-    }
+    /**
+     * 加购原子脚本：见 resources/scripts/add_cart.lua。
+     * KEYS[1]=购物车 hash, KEYS[2]=购物车 sorted；
+     * ARGV[1]=skuId, ARGV[2]=加购数量, ARGV[3]=新商品 JSON, ARGV[4]=TTL, ARGV[5]=数量上限。
+     */
+    private static final DefaultRedisScript<String> ADD_CART_SCRIPT =
+            loadScript("scripts/add_cart.lua", String.class);
+
+    /** 勾选/取消勾选原子脚本：见 resources/scripts/check_cart_item.lua */
+    private static final DefaultRedisScript<Long> CHECK_CART_SCRIPT =
+            loadScript("scripts/check_cart_item.lua", Long.class);
+
+    /** 修改数量原子脚本：见 resources/scripts/change_cart_item_number.lua */
+    private static final DefaultRedisScript<Long> CHANGE_NUMBER_SCRIPT =
+            loadScript("scripts/change_cart_item_number.lua", Long.class);
+
+    /** 删除购物项原子脚本：见 resources/scripts/delete_cart_item.lua */
+    private static final DefaultRedisScript<Long> DELETE_CART_SCRIPT =
+            loadScript("scripts/delete_cart_item.lua", Long.class);
 
     private final SKUClient skuClient;
     private final RedisUtils redisUtils;
@@ -78,6 +92,25 @@ public class ProductCartServiceImpl implements IProductCartService {
         this.stringRedisTemplate = stringRedisTemplate;
     }
 
+    private static <T> DefaultRedisScript<T> loadScript(String location, Class<T> resultType) {
+        DefaultRedisScript<T> script = new DefaultRedisScript<>();
+        script.setLocation(new ClassPathResource(location));
+        script.setResultType(resultType);
+        return script;
+    }
+
+    /**
+     * 统一执行 Lua 脚本：失败直接抛业务异常，交给熔断与 CartDegradationHandler 处理，不再静默吞掉。
+     */
+    private <T> T executeScript(DefaultRedisScript<T> script, List<String> keys, String... args) {
+        try {
+            return stringRedisTemplate.execute(script, keys, (Object[]) args);
+        } catch (Exception e) {
+            log.warn("购物车 Lua 脚本执行失败, keys={}", keys, e);
+            throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试", e);
+        }
+    }
+
     /**
      * Redis 探活：RedisUtils 内部吞掉异常并返回 false/null，无法区分「无数据」与「服务不可用」。
      * 这里直接用 StringRedisTemplate 发一次轻量命令，让连接失败/超时显式抛出，触发熔断与友好提示。
@@ -90,43 +123,66 @@ public class ProductCartServiceImpl implements IProductCartService {
         }
     }
 
+    private void validateUserInfo(UserInfo userInfo) {
+        if (userInfo == null
+                || (!StringUtils.hasText(userInfo.getUserId()) && !StringUtils.hasText(userInfo.getUserKey()))) {
+            throw new IllegalArgumentException("购物车用户身份不能为空");
+        }
+    }
+
+    private void validateSkuId(Long skuId) {
+        if (skuId == null || skuId <= 0 || skuId > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("skuId 不合法");
+        }
+    }
+
+    private int resolveAddNumber(Integer num) {
+        if (num == null) {
+            return 1;
+        }
+        if (num < 1 || num > MAX_CART_ITEM_NUMBER) {
+            throw new IllegalArgumentException("加购数量必须在 1~" + MAX_CART_ITEM_NUMBER + " 之间");
+        }
+        return num;
+    }
+
     @Override
     @CircuitBreaker(name = "cartRedis")
     public CartItem addToCart(UserInfo userInfo, Long skuId, Integer num) {
+        validateUserInfo(userInfo);
+        validateSkuId(skuId);
+        int addNum = resolveAddNumber(num);
         assertRedisAvailable();
-        if (skuId == null) {
-            throw new IllegalArgumentException("skuId 不能为空");
-        }
-        int addNum = num == null || num <= 0 ? 1 : num;
+
         String cartKey = cartKey(userInfo);
         String field = skuId.toString();
 
-        Object cached = redisUtils.hget(cartKey, field);
-        CartItem cartItem;
-        if (cached == null) {
-            SkuInfo skuInfo = skuClient.findBySkuInfoId(skuId.intValue());
-            if (skuInfo == null) {
-                throw new IllegalArgumentException("商品不存在，skuId=" + skuId);
-            }
-            cartItem = new CartItem();
-            BeanUtils.copyProperties(skuInfo, cartItem);
-            cartItem.setSkuId(skuId);
-            cartItem.setPrice(skuInfo.getPrice() == null ? BigDecimal.ZERO : BigDecimal.valueOf(skuInfo.getPrice()));
-            cartItem.setNumber(addNum);
-            cartItem.setCheck(true);
-        } else {
-            cartItem = gson.fromJson(cached.toString(), CartItem.class);
-            cartItem.setNumber(cartItem.getNumber() + addNum);
-            // 再次加入同一 SKU 时移到最前，避免 sorted 列表出现重复 skuId
-            redisUtils.lrem(sortedKey(cartKey), field);
+        // 加购前校验商品存在并构建最新快照；已有购物项由 Lua 脚本在原值上累加数量
+        SkuInfo skuInfo;
+        try {
+            skuInfo = skuClient.findBySkuInfoId(skuId.intValue());
+        } catch (Exception e) {
+            log.warn("加购查询商品失败, skuId={}", skuId, e);
+            throw new CartServiceUnavailableException("商品服务暂时不可用，请稍后重试", e);
         }
+        if (skuInfo == null) {
+            throw new IllegalArgumentException("商品不存在，skuId=" + skuId);
+        }
+        CartItem newItem = new CartItem();
+        BeanUtils.copyProperties(skuInfo, newItem);
+        newItem.setSkuId(skuId);
+        newItem.setPrice(skuInfo.getPrice() == null ? BigDecimal.ZERO : BigDecimal.valueOf(skuInfo.getPrice()));
+        newItem.setNumber(addNum);
+        newItem.setCheck(true);
 
-        if (!redisUtils.hset(cartKey, field, gson.toJson(cartItem))
-                || !redisUtils.lpush(sortedKey(cartKey), field)) {
+        List<String> keys = Arrays.asList(cartKey, sortedKey(cartKey));
+        String updatedJson = executeScript(ADD_CART_SCRIPT, keys,
+                field, String.valueOf(addNum), gson.toJson(newItem),
+                String.valueOf(CART_TTL_SECONDS), String.valueOf(MAX_CART_ITEM_NUMBER));
+        if (!StringUtils.hasText(updatedJson)) {
             throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试");
         }
-        refreshCartTtl(cartKey);
-        return cartItem;
+        return gson.fromJson(updatedJson, CartItem.class);
     }
 
     @Override
@@ -136,6 +192,7 @@ public class ProductCartServiceImpl implements IProductCartService {
     }
 
     private Cart doGetUserCart(UserInfo userInfo) {
+        validateUserInfo(userInfo);
         assertRedisAvailable();
         String cartKey = cartKey(userInfo);
 
@@ -151,7 +208,7 @@ public class ProductCartServiceImpl implements IProductCartService {
 
     /**
      * 合并临时购物车到登录购物车：单次 Lua 脚本在 Redis 内原子完成，并发请求不会重复叠加。
-     * 1. 临时车按加入顺序（sorted 逆序）逐项合并，同 SKU 数量叠加、勾选状态取并集；
+     * 1. 临时车按加入顺序（sorted 逆序）逐项合并，同 SKU 数量叠加并封顶、勾选状态取并集；
      * 2. 同步 sorted 顺序，使临时车商品排在登录车商品之前；
      * 3. 删除临时车 hash 与 sorted，并刷新登录车 TTL。
      */
@@ -164,70 +221,60 @@ public class ProductCartServiceImpl implements IProductCartService {
         String userCartKey = CART_PREFIX + userInfo.getUserId();
         List<String> keys = Arrays.asList(
                 tempKey, sortedKey(tempKey), userCartKey, sortedKey(userCartKey));
-        try {
-            // StringRedisTemplate 的 key/value 均为 StringRedisSerializer，ARGV 必须传 String
-            stringRedisTemplate.execute(MERGE_CART_SCRIPT, keys, String.valueOf(CART_TTL_SECONDS));
-        } catch (Exception e) {
-            // 脚本执行异常直接抛出并转成业务异常，交给熔断与 CartDegradationHandler 处理
-            log.warn("合并临时车 Lua 脚本执行失败, keys={}", keys, e);
-            throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试", e);
-        }
+        executeScript(MERGE_CART_SCRIPT, keys,
+                String.valueOf(CART_TTL_SECONDS), String.valueOf(MAX_CART_ITEM_NUMBER));
     }
 
     @Override
     @CircuitBreaker(name = "cartRedis")
     public void checkCartItem(UserInfo userInfo, Long skuId, Integer check) {
+        validateUserInfo(userInfo);
+        validateSkuId(skuId);
+        if (check == null || (check != 0 && check != 1)) {
+            throw new IllegalArgumentException("check 参数只能为 0 或 1");
+        }
         assertRedisAvailable();
-        CartItem cartItem = getCartItemBySkuId(cartKey(userInfo), skuId);
-        if (cartItem == null) {
-            return;
-        }
-        cartItem.setCheck(check != null && check == 1);
         String cartKey = cartKey(userInfo);
-        if (!redisUtils.hset(cartKey, skuId.toString(), gson.toJson(cartItem))) {
-            throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试");
-        }
-        refreshCartTtl(cartKey);
+        List<String> keys = Arrays.asList(cartKey, sortedKey(cartKey));
+        executeScript(CHECK_CART_SCRIPT, keys,
+                skuId.toString(), String.valueOf(check), String.valueOf(CART_TTL_SECONDS));
     }
 
     @Override
     @CircuitBreaker(name = "cartRedis")
     public void changeCartItemNumber(UserInfo userInfo, Long skuId, Integer number) {
-        assertRedisAvailable();
-        String cartKey = cartKey(userInfo);
+        validateUserInfo(userInfo);
+        validateSkuId(skuId);
         if (number == null || number < 1) {
             // 数量最小为 1：不允许通过改数量接口隐式删除商品，删除只走 deleteCartItemBySkuId
-            return;
+            throw new IllegalArgumentException("数量必须在 1~" + MAX_CART_ITEM_NUMBER + " 之间");
         }
         int targetNumber = Math.min(number, MAX_CART_ITEM_NUMBER);
-        CartItem cartItem = getCartItemBySkuId(cartKey, skuId);
-        if (cartItem == null) {
-            return;
-        }
-        cartItem.setNumber(targetNumber);
-        if (!redisUtils.hset(cartKey, skuId.toString(), gson.toJson(cartItem))) {
-            throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试");
-        }
-        refreshCartTtl(cartKey);
+        assertRedisAvailable();
+        String cartKey = cartKey(userInfo);
+        List<String> keys = Arrays.asList(cartKey, sortedKey(cartKey));
+        executeScript(CHANGE_NUMBER_SCRIPT, keys, skuId.toString(), String.valueOf(targetNumber),
+                String.valueOf(CART_TTL_SECONDS), String.valueOf(MAX_CART_ITEM_NUMBER));
     }
 
     @Override
     @CircuitBreaker(name = "cartRedis")
     public void deleteCartItemBySkuId(UserInfo userInfo, Long skuId) {
-        doDeleteCartItemBySkuId(userInfo, skuId);
-    }
-
-    private void doDeleteCartItemBySkuId(UserInfo userInfo, Long skuId) {
+        validateUserInfo(userInfo);
+        validateSkuId(skuId);
         assertRedisAvailable();
         String cartKey = cartKey(userInfo);
-        redisUtils.hdel(cartKey, skuId.toString());
-        redisUtils.lrem(sortedKey(cartKey), skuId.toString());
-        refreshCartTtl(cartKey);
+        List<String> keys = Arrays.asList(cartKey, sortedKey(cartKey));
+        executeScript(DELETE_CART_SCRIPT, keys,
+                skuId.toString(), String.valueOf(CART_TTL_SECONDS));
     }
 
     @Override
     @CircuitBreaker(name = "cartRedis")
     public List<CartItem> getCheckedCartItems(UserInfo userInfo) {
+        if (userInfo == null || !StringUtils.hasText(userInfo.getUserId())) {
+            throw new IllegalArgumentException("结算接口缺少 userId");
+        }
         List<CartItem> cartItems = doGetUserCart(userInfo).getCartItems();
         if (CollectionUtils.isEmpty(cartItems)) {
             return Collections.emptyList();
@@ -235,7 +282,7 @@ public class ProductCartServiceImpl implements IProductCartService {
         return cartItems.stream()
                 .filter(item -> Boolean.TRUE.equals(item.getCheck()))
                 .peek(item -> {
-                    // 结算前不限用 Redis 里的旧价，按商品服务实时价刷新
+                    // 结算前不沿用 Redis 里的旧价，按商品服务实时价刷新
                     BigDecimal currentPrice = skuClient.findPriceBySkuId(item.getSkuId());
                     if (currentPrice != null) {
                         item.setPrice(currentPrice);
@@ -245,6 +292,7 @@ public class ProductCartServiceImpl implements IProductCartService {
     }
 
     private String cartKey(UserInfo userInfo) {
+        validateUserInfo(userInfo);
         return StringUtils.hasText(userInfo.getUserId())
                 ? CART_PREFIX + userInfo.getUserId()
                 : CART_PREFIX + userInfo.getUserKey();
@@ -252,20 +300,6 @@ public class ProductCartServiceImpl implements IProductCartService {
 
     private String sortedKey(String cartKey) {
         return cartKey + SORTED_SUFFIX;
-    }
-
-    /** 每次写购物车后刷新两个 key 的 TTL，实现滑动过期 */
-    private void refreshCartTtl(String cartKey) {
-        redisUtils.expire(cartKey, CART_TTL_SECONDS);
-        redisUtils.expire(sortedKey(cartKey), CART_TTL_SECONDS);
-    }
-
-    private CartItem getCartItemBySkuId(String cartKey, Long skuId) {
-        if (skuId == null) {
-            return null;
-        }
-        Object json = redisUtils.hget(cartKey, skuId.toString());
-        return json == null ? null : gson.fromJson(json.toString(), CartItem.class);
     }
 
     private List<CartItem> getCartItemsByUser(String cartKey) {
@@ -286,5 +320,4 @@ public class ProductCartServiceImpl implements IProductCartService {
         }
         return items;
     }
-
 }
