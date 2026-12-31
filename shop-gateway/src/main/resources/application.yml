@@ -6,6 +6,9 @@ spring:
     name: shop-gateway
   cloud:
     gateway:
+      # 透传浏览器原始 Host，避免服务端相对重定向拼出内部实例地址（如 192.168.x.x:9005）
+      default-filters:
+        - PreserveHostHeader
       routes:
         # 认证模块：登录页、登录提交、退出登录（首页已迁到 shop-product-search-web）
         - id: shop-auth-web
