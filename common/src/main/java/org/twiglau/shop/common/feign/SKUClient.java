@@ -60,6 +60,12 @@ public interface SKUClient {
     BigDecimal findPriceBySkuId(@RequestParam("skuId") Long skuId);
 
     /**
+     * 批量查询 sku 价格，返回 skuId -> price；不存在或无价格的 sku 不在 Map 中
+     */
+    @PostMapping("/shop/product/findPriceMap")
+    Map<Long, BigDecimal> findPriceMap(@RequestBody List<Long> skuIds);
+
+    /**
      * 批量查询每个 sku 是否有可用库存
      */
     @PostMapping("/shop/product/getSkuStock")

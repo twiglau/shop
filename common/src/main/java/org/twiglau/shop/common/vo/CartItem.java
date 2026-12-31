@@ -21,6 +21,9 @@ public class CartItem {
     /*购物项选中状态*/
     private Boolean check;
 
+    /*库存是否可用：加购时校验为有货，结算接口按商品服务实时库存刷新*/
+    private Boolean stock;
+
     /*商品名称*/
     private String skuName;
 

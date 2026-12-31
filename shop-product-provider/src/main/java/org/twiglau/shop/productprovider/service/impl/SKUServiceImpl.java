@@ -2,6 +2,8 @@ package org.twiglau.shop.productprovider.service.impl;
 
 import com.google.gson.Gson;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -35,6 +37,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class SKUServiceImpl implements ISKUService {
+
+    private static final Logger log = LoggerFactory.getLogger(SKUServiceImpl.class);
 
     private final SkuInfoMapper skuInfoMapper;
     private final SkuImageMapper skuImageMapper;
@@ -125,9 +129,9 @@ public class SKUServiceImpl implements ISKUService {
 
         for (int attempt = 0; attempt <= maxRetry; attempt++) {
             // 1. 每次循环先查缓存：等待锁期间可能已被其他线程回填
-            Object cached = redisUtils.get(key);
+            String cached = redisUtils.get(key);
             if (cached != null) {
-                return new Gson().fromJson(cached.toString(), SkuInfo.class);
+                return new Gson().fromJson(cached, SkuInfo.class);
             }
 
             // 2. 缓存未命中才抢锁：UUID 作为持锁标识，5 秒自动过期防死锁
@@ -170,12 +174,16 @@ public class SKUServiceImpl implements ISKUService {
                         ThreadLocalRandom.current().nextInt(241) + 60, TimeUnit.SECONDS);
                 return skuInfo;
             } finally {
-                // 6. Lua 保证「判断是不是自己的锁 + 删除」是原子操作
-                redisUtils.execLuaScript(
+                // 6. Lua 保证「判断是不是自己的锁 + 删除」是原子操作；返回 1 表示删除成功、0 表示锁已失效/不属于自己
+                Long released = redisUtils.execLuaScript(
                         "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end",
                         Long.class,
-                        Collections.<Object>singletonList(lockKey),
+                        Collections.singletonList(lockKey),
                         currentThreadLock);
+                if (released == null || released == 0L) {
+                    // 锁已过期或被其他线程持有：本次解锁未删除任何 key，记 debug 便于排查慢查询/锁超时
+                    log.debug("sku 缓存锁无需释放或已失效, lockKey={}", lockKey);
+                }
             }
         }
         return null;
@@ -341,6 +349,34 @@ public class SKUServiceImpl implements ISKUService {
         }
         // BigDecimal.valueOf(double) 走 Double.toString，避免 new BigDecimal(double) 的二进制精度误差
         return BigDecimal.valueOf(skuInfo.getPrice());
+    }
+
+    @Override
+    public Map<Long, BigDecimal> findPriceMap(List<Long> skuIds) {
+        Map<Long, BigDecimal> priceMap = new HashMap<>();
+        if (skuIds == null || skuIds.isEmpty()) {
+            return priceMap;
+        }
+        List<Long> distinctIds = skuIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (distinctIds.isEmpty()) {
+            return priceMap;
+        }
+        // 一条 SQL 按主键批量查，避免逐个 selectByPrimaryKey 的 N+1
+        SkuInfoExample example = new SkuInfoExample();
+        example.createCriteria().andIdIn(distinctIds);
+        List<SkuInfo> skuInfos = skuInfoMapper.selectByExample(example);
+        if (skuInfos == null) {
+            return priceMap;
+        }
+        for (SkuInfo skuInfo : skuInfos) {
+            if (skuInfo != null && skuInfo.getId() != null && skuInfo.getPrice() != null) {
+                priceMap.put(skuInfo.getId(), BigDecimal.valueOf(skuInfo.getPrice()));
+            }
+        }
+        return priceMap;
     }
 
     @Override

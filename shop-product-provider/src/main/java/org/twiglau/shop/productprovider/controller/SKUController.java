@@ -73,6 +73,14 @@ public class SKUController {
     }
 
     /**
+     * 批量查询 sku 价格：入参为 skuId 列表，返回 skuId -> price 的 Map
+     */
+    @PostMapping("/findPriceMap")
+    public Map<Long, BigDecimal> findPriceMap(@RequestBody List<Long> skuIds) {
+        return skuService.findPriceMap(skuIds);
+    }
+
+    /**
      * 批量查询每个 sku 是否有可用库存，入参为 skuId 列表
      */
     @PostMapping("/getSkuStock")

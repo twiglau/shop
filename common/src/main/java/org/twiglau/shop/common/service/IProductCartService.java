@@ -2,6 +2,7 @@ package org.twiglau.shop.common.service;
 
 import org.twiglau.shop.common.vo.Cart;
 import org.twiglau.shop.common.vo.CartItem;
+import org.twiglau.shop.common.vo.CartUpdateVO;
 import org.twiglau.shop.common.vo.UserInfo;
 
 import java.util.List;
@@ -24,6 +25,9 @@ public interface IProductCartService {
 
     /** 修改购买数量 */
     void changeCartItemNumber(UserInfo userInfo, Long skuId, Integer number);
+
+    /** 修改购买数量并返回最新小计与整车汇总（单次调用完成，供步进器 AJAX 接口使用） */
+    CartUpdateVO changeCartItemNumberAndGet(UserInfo userInfo, Long skuId, Integer number);
 
     /** 删除购物项 */
     void deleteCartItemBySkuId(UserInfo userInfo, Long skuId);

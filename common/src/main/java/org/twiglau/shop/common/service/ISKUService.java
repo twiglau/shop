@@ -64,6 +64,13 @@ public interface ISKUService {
     BigDecimal findPriceBySkuId(Long skuId);
 
     /**
+     * 批量查询 sku 价格（结算刷新购物车价格时避免逐个 Feign N+1）
+     * @param skuIds 待查询的 skuId 列表
+     * @return skuId -> 价格；不存在或没有价格的 sku 不出现在结果中
+     */
+    Map<Long, BigDecimal> findPriceMap(List<Long> skuIds);
+
+    /**
      * 根据skuIds获取每个sku库存状态
      * 128=true  128号商品有库存
      * 132=false 132号商品没有库存
