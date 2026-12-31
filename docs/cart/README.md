@@ -63,17 +63,17 @@ flowchart TD
 | `cart:{key}` | Hash | `field = skuId`，`value = CartItem JSON`（Gson） | 按 SKU 精确 `hget` / `hset` / `hdel`，勾选、改数量、删除都是 O(1) |
 | `cart:{key}:sorted` | List | 只存 skuId 字符串 | Redis Hash 无序，用 `lpush` 把新加商品放最前，`listAll` 遍历回显顺序 |
 
-`CartItem` 保存 `skuId`、`check`、`skuName`、`skuDefaultImg`、`price`、`number`、`skuSaleAttrValueList`；`subtotal` 是 getter 按 `price × number` 实时计算。`Cart` 的 `totalType` / `totalNumber` / `totalPrice` 也由 getter 实时汇总，不存冗余字段，避免与 Redis 数据不同步。
+`CartItem` 保存 `skuId`、`check`、`stock`、`skuName`、`skuDefaultImg`、`price`、`number`、`skuSaleAttrValueList`；`subtotal` 是 getter 按 `price × number` 实时计算。`Cart` 的 `totalType` / `totalNumber` / `totalPrice` 也由 getter 实时汇总，不存冗余字段，避免与 Redis 数据不同步。
 
-操作映射（实现在 `ProductCartServiceImpl`）：
+操作映射（实现在 `ProductCartServiceImpl`，写操作全部为 Lua 原子脚本，脚本见 `resources/scripts/*.lua`）：
 
 | 操作 | Redis 命令 |
 | --- | --- |
-| `addToCart` | `hget` 判断同 SKU：不存在则调 `SKUClient.findBySkuInfoId()` 生成 `CartItem`；存在则数量累加并 `lrem(sorted, field)` 去重；最后 `hset` + `lpush` |
-| `checkCartItem` | `hget` → 改 `check` → `hset` |
-| `changeCartItemNumber` | `hget` → 改 `number` → `hset`；数量限制在 1~99，`number < 1` 不处理（删除只走 `deleteCartItemBySkuId`） |
-| `deleteCartItemBySkuId` | `hdel` + `lrem(sorted, skuId)` |
-| `getUserCart` | 登录先 `mergeTempCart`，再 `listAll(sorted)` 顺序遍历并逐个 `hget` 拼成 `Cart` |
+| `addToCart` | 先 `SKUClient.findBySkuInfoId()` 校验商品存在、`getSkuStock()` 校验有库存并生成快照；`add_cart.lua` 内 `HGET` 同 SKU 累加数量并封顶 99、新商品校验种类上限 100、`HSET` + `LREM` + `LPUSH` + `EXPIRE` |
+| `checkCartItem` | `check_cart_item.lua`：`HGET` → 改 `check` → `HSET` → 刷新双 key TTL |
+| `changeCartItemNumber` | `change_cart_item_number.lua`：校验库存后 `HGET` → 改 `number`（1~99）→ `HSET` → 刷新 TTL；`number < 1` 拒绝，删除只走 `deleteCartItemBySkuId` |
+| `deleteCartItemBySkuId` | `delete_cart_item.lua`：`HDEL` + `LREM` + 刷新双 key TTL |
+| `getUserCart` | 登录先 `mergeTempCart`（Lua 原子合并），再 `LRANGE sorted` + 一次 `HMGET` 取回全部 JSON 拼成 `Cart`；脏 JSON 跳过并从 hash/sorted 清理，sorted 中指向缺失 hash 的孤儿 skuId 顺手 `LREM` |
 
 > `lrem(key, 0, value)` 中 count=0 表示删除列表中所有匹配值，配合 `lpush` 保证同一 skuId 在 sorted 里只出现一次。
 
@@ -144,7 +144,7 @@ flowchart TD
 | `GET` | `/index` | 购物车首页，登录用户触发合并 |
 | `POST` | `/checkCartItem` | 勾选 / 取消勾选（表单参数 `skuId`、`check`），302 回购物车页 |
 | `POST` | `/changeNumber` | 修改数量（1~99），非 AJAX 回退入口 |
-| `POST` | `/changeNumberAjax` | 数量步进器 AJAX 接口，返回 `{number, subtotal, totalNumber, totalPrice}`；降级返回 JSON 503 |
+| `POST` | `/changeNumberAjax` | 数量步进器 AJAX 接口，返回 `CartUpdateVO`（`skuId`、`number`、`subtotal`、`totalNumber`、`totalPrice`）；降级返回 JSON 503 |
 | `POST` | `/deleteCartItem` | 删除单个购物项 |
 | `POST` | `/getCheckedCartItems` | 供订单模块 Feign 调用，入参 `UserInfo`，返回已勾选购物项；不走同源校验 |
 
@@ -165,24 +165,35 @@ flowchart TD
 
 ---
 
-## 7. 结算实时价
+## 7. 结算实时价与库存
 
-加购时存入 Redis 的是商品快照价，可能已过期。`getCheckedCartItems` 只取 `check=true` 的项，逐项调用 `skuClient.findPriceBySkuId(item.getSkuId())` 覆盖 `price`，**不回写 Redis**：
+加购时存入 Redis 的是商品快照价，可能已过期。`getCheckedCartItems` 只取 `check=true` 的项，通过 `SKUClient.findPriceMap(skuIds)` **一次批量**查询实时价覆盖 `price`，同时通过 `getSkuStock(skuIds)` **一次批量**查询库存写入 `CartItem.stock`，**不回写 Redis**：
 
 ```java
-return cartItems.stream()
+List<CartItem> checked = cartItems.stream()
         .filter(item -> Boolean.TRUE.equals(item.getCheck()))
-        .peek(item -> {
-            // 结算前不限用 Redis 里的旧价，按商品服务实时价刷新
-            BigDecimal currentPrice = skuClient.findPriceBySkuId(item.getSkuId());
-            if (currentPrice != null) {
-                item.setPrice(currentPrice);
-            }
-        })
         .collect(Collectors.toList());
+if (checked.isEmpty()) {
+    return Collections.emptyList();
+}
+// 两次 Feign 调用替代逐项查询的 N+1；任一次失败整体降级为 503
+List<Long> skuIds = checked.stream().map(CartItem::getSkuId).collect(Collectors.toList());
+Map<Long, BigDecimal> priceMap = skuClient.findPriceMap(skuIds);
+Map<Long, Boolean> stockMap = querySkuStock(skuIds);
+for (CartItem item : checked) {
+    BigDecimal currentPrice = priceMap == null ? null : priceMap.get(item.getSkuId());
+    if (currentPrice != null) {
+        item.setPrice(currentPrice);
+    }
+    item.setStock(Boolean.TRUE.equals(stockMap.get(item.getSkuId())));
+}
+return checked;
 ```
 
-用 `peek` 而非 `map`：这里只是原地修改对象属性，没有类型转换，`map` 的返回值会被丢弃（IDEA 会给出警告）。`peek` 接收 `Consumer`，不能写 `return item;`；后续有 `collect` 终结操作，中间操作必然执行。
+- 商品服务不可用时（查价/查库存抛异常）包装为 `CartServiceUnavailableException`，走熔断与 `CartDegradationHandler`，结算接口返回 503，不返回过期价格。
+- `CartItem.stock` 表示当前是否有可用库存（仅结算返回时按实时库存刷新，供订单模块下单前参考；下单锁定库存时仍会做最终原子校验）。
+- `findPriceMap` 在 `shop-product-provider` 中一次 `selectByExample ... andIdIn(skuIds)` 查询组装 `Map<Long, BigDecimal>`，避免结算时对每个商品单独调 `findPriceBySkuId`。
+- 历史写法曾用 `peek` 而非 `map` 逐项刷新价格：这里只是原地修改对象属性，没有类型转换；`peek` 接收 `Consumer`，不能 `return item;`，且后续有 `collect` 终结操作所以必然执行。改为批量刷新后该逐项逻辑已移入 provider，`peek` 的语义注意点仍然适用。
 
 ---
 
@@ -204,7 +215,8 @@ return cartItems.stream()
 | 9.1 过期时间 | `cart:{key}` 与 `:sorted` 均未设 TTL | 每次写操作后滑动刷新 30 天 TTL，与 `user-key` cookie 对齐 | 已实现 |
 | 9.2 合并原子性 | 分步 `hget`/`hset`/`lpush`/`del` 非原子 | 单 Lua 脚本原子合并 + `BigDecimal` 字符串化保精度，天然幂等 | 已实现 |
 | 9.3 持久化与降级 | Docker Redis 未显式开 AOF；`RedisUtils` 异常时静默返回 false | AOF 持久化 + 显式失败提示 + Redis 超时与 Resilience4j 熔断降级 | 已实现 |
-| 大 key | 单用户购物车条目有限，风险低 | 如需支持超大购物车，可限制单车上限 | 仅建议 |
+| 9.4 读路径/库存/价格 | 逐个 `hget` 的 N+1、脏 JSON 导致 500、无库存可加购、结算逐项查价 | HMGET 一次取回 + 脏数据/孤儿清理；写操作 Lua 原子化与校验；加购/改数量校验库存；`findPriceMap`/`getSkuStock` 批量刷新；`CartUpdateVO` 统一响应 | 已实现 |
+| 大 key | 单用户购物车条目有限，风险低 | 单车种类上限 100、单商品数量上限 99 已落地 | 已实现 |
 
 > 已落地项验证于 2026-12-30：TTL 均为 2592000 秒；20 并发 Lua 原子合并后数量只叠加一次、`price="2899.50"` / `"0.01"` 零精度损失且临时车已删除；AOF 开启后重启 Redis 购物车数据不丢；停 Redis 后页面返回友好提示、熔断 OPEN 毫秒级降级、结算接口 503，恢复后半开探测自动闭合。
 
@@ -295,7 +307,7 @@ try {
 
 1. `ProductCartServiceImpl` 的 `Gson` 注册 `BigDecimal` 序列化器，输出 `toPlainString()` 字符串（Gson 反序列化字符串到 `BigDecimal` 原生支持），避免 Lua 5.1 `cjson` 把 JSON 数字解析成 double 造成精度损失与标度变化；新商品直接透传原始 JSON，不经过 `cjson.encode`。
 2. 脚本正文放在 `shop-product-cart-web/src/main/resources/scripts/merge_cart.lua`，`ProductCartServiceImpl` 用 `DefaultRedisScript<Long>` + `setLocation(new ClassPathResource("scripts/merge_cart.lua"))` 加载（首次执行读取、按 SHA1 缓存），KEYS 顺序为 `[临时车 hash, 临时车 sorted, 登录车 hash, 登录车 sorted]`，ARGV[1] 为 TTL 秒数；逆序遍历临时车 sorted 还原加入顺序，同 SKU 数量叠加、勾选取并集，最后 `DEL` 临时车双 key 并 `EXPIRE` 登录车双 key。
-3. 通过 `stringRedisTemplate.execute(MERGE_CART_SCRIPT, keys, String.valueOf(CART_TTL_SECONDS))` 执行；脚本异常包装为 `CartServiceUnavailableException`，由熔断与 `CartDegradationHandler` 兜底。
+3. 通过 `redisUtils.executeScript(MERGE_CART_SCRIPT, keys, String.valueOf(CART_TTL_SECONDS))` 执行（`RedisUtils` 统一使用 `StringRedisTemplate` 序列化 KEYS/ARGV）；脚本异常包装为 `CartServiceUnavailableException`，由熔断与 `CartDegradationHandler` 兜底。
 
 > **踩坑**：Spring Data Redis 的 `DefaultScriptExecutor` 用 `StringRedisSerializer` 序列化 ARGV，传 `Integer` 会抛 `ClassCastException: java.lang.Integer cannot be cast to java.lang.String`，TTL 必须传 `String.valueOf(...)`。此前解锁脚本只传 UUID 字符串才未触发该问题。
 
@@ -347,12 +359,12 @@ redis-cli info persistence | grep -E 'aof_enabled|aof_last_bgrewrite_status'
 
 **处理二：显式失败提示，消除静默异常**
 
-`RedisUtils` 内部吞掉异常并返回 `false` / `null`，上层无法区分「无数据」与「Redis 挂了」。因此：
+`RedisUtils` 大多数方法在异常时只 `log.warn` 后返回 `false` / `null`，上层无法区分「无数据」与「Redis 挂了」。在不改变这些既有方法语义的前提下，为 `RedisUtils` 补充三个**不吞异常**的方法，Service 仍然只注入 `RedisUtils` 而不直接使用 `StringRedisTemplate`：
 
-1. `ProductCartServiceImpl` 注入 `StringRedisTemplate` 提供 `assertRedisAvailable()`，在每个业务入口发一次轻量 `hasKey("cart:health")` 探活，连接失败/超时直接抛自定义异常 `CartServiceUnavailableException`；
-2. 关键写操作再检查 `RedisUtils.hset` / `lpush` 返回值，false 时同样抛该异常；
-3. `ProductCartController` 用 `@ExceptionHandler(CartServiceUnavailableException.class)` 统一渲染 `templates/error.html`（带 `errorMsg` 与返回首页链接），对用户显示「购物车服务暂时不可用，请稍后重试」，而不是静默空车或 500 堆栈；
-4. 结算接口 `getCheckedCartItems` 单独捕获该异常并抛 `ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)`，让 Feign 调用方收到 503，避免把空列表当成「没有勾选商品」下单。
+1. `RedisUtils.ping()`：发一次 `PING`，连接失败/超时直接抛出；`ProductCartServiceImpl.assertRedisAvailable()` 在每个业务入口调用它，并把异常包装为 `CartServiceUnavailableException`；
+2. `RedisUtils.executeScript(RedisScript<T>, List<String>, Object...)`：执行外置 Lua 脚本（`resources/scripts/*.lua`），用 `StringRedisTemplate` 的 `StringRedisSerializer` 序列化 KEYS/ARGV，异常直接抛出，写操作不再依赖布尔返回值判断成败；
+3. `RedisUtils.hmget(key, fields)`：一次 `HMGET` 批量取回购物车 JSON，同样不吞异常；
+4. 写操作任一步失败（探活、Lua 执行、读取、商品服务异常）都抛 `CartServiceUnavailableException`，由 `CartDegradationHandler` 统一处理：页面渲染 `templates/error.html`（带 `errorMsg`），对用户显示「购物车服务暂时不可用，请稍后重试」，而不是静默空车或 500 堆栈；结算接口 `/getCheckedCartItems` 返回 **503**，避免 Feign 调用方把空列表当成「没有勾选商品」下单。
 
 > **踩坑**：降级响应统一放在 `CartDegradationHandler`（`@ControllerAdvice(assignableTypes = ProductCartController.class)`），捕获 `CartServiceUnavailableException` 与熔断 OPEN 抛出的 `CallNotPermittedException`：页面请求渲染 `error.html`，`/getCheckedCartItems` 返回 503。结算分支必须**直接返回 `ResponseEntity.status(503)`**，不能在 `@ExceptionHandler` 内部抛 `ResponseStatusException`——Spring 会把它当作「异常处理器本身失败」而返回 500，不会交给 `ResponseStatusExceptionResolver`。
 
