@@ -1,0 +1,147 @@
+/* 购物车列表：数量步进器、删除操作与提示条（覆盖旧 nth-child 样式） */
+
+/* 数量列 / 操作列固定宽度，保证与表头对齐 */
+.One_ShopCon ul li > div:nth-child(2) ol > li.cart-qty-cell {
+    width: 112px;
+    padding-left: 6px;
+    text-align: center;
+}
+.One_ShopCon ul li > div:nth-child(2) ol > li.cart-del-cell {
+    width: 90px;
+    padding-left: 0;
+    text-align: center;
+}
+
+.One_ShopCon .qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    vertical-align: middle;
+    line-height: 1;
+}
+
+.One_ShopCon .qty-stepper .qty-btn {
+    width: 30px;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid #d9d9d9;
+    background: #fff;
+    color: #333;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 30px;
+    text-align: center;
+    cursor: pointer;
+    outline: none;
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color .15s ease, color .15s ease, background-color .15s ease;
+}
+
+.One_ShopCon .qty-stepper .qty-btn.js-minus {
+    border-radius: 4px 0 0 4px;
+}
+
+.One_ShopCon .qty-stepper .qty-btn.js-plus {
+    border-radius: 0 4px 4px 0;
+}
+
+.One_ShopCon .qty-stepper .qty-btn:hover:not(:disabled) {
+    border-color: #e4393c;
+    color: #e4393c;
+}
+
+.One_ShopCon .qty-stepper .qty-btn:active:not(:disabled) {
+    background: #f5f5f5;
+}
+
+.One_ShopCon .qty-stepper .qty-btn:focus-visible {
+    border-color: #e4393c;
+    box-shadow: 0 0 0 2px rgba(228, 57, 60, .12);
+}
+
+.One_ShopCon .qty-stepper .qty-btn:disabled {
+    color: #c9c9c9;
+    background: #fafafa;
+    border-color: #e8e8e8;
+    cursor: not-allowed;
+}
+
+.One_ShopCon .qty-stepper .qty-num {
+    width: 44px;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid #d9d9d9;
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
+    background: #fff;
+    color: #333;
+    font-size: 14px;
+    line-height: 30px;
+    text-align: center;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color .15s ease;
+}
+
+.One_ShopCon .qty-stepper .qty-num:focus {
+    border-color: #e4393c;
+    border-left: 1px solid #e4393c;
+    border-right: 1px solid #e4393c;
+}
+
+.One_ShopCon .qty-stepper .qty-num:disabled {
+    background: #fafafa;
+    color: #999;
+}
+
+.One_ShopCon .cart-del {
+    display: inline-block;
+    padding: 4px 8px;
+    color: #666;
+    font-size: 13px;
+    line-height: 1.4;
+    text-decoration: none;
+    border-radius: 3px;
+    transition: color .15s ease, background-color .15s ease;
+}
+
+.One_ShopCon .cart-del:hover {
+    color: #e4393c;
+    background: #fff1f1;
+}
+
+/* 列表行选中态统一 */
+.One_ShopCon ul li {
+    transition: background-color .15s ease;
+}
+
+/* 顶部居中提示条 */
+.cart-toast {
+    position: fixed;
+    top: 24px;
+    left: 50%;
+    z-index: 9999;
+    max-width: 360px;
+    padding: 10px 18px;
+    background: rgba(0, 0, 0, .78);
+    color: #fff;
+    font-size: 14px;
+    line-height: 1.5;
+    border-radius: 4px;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(-50%) translateY(-12px);
+    transition: opacity .2s ease, transform .2s ease;
+}
+
+.cart-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}

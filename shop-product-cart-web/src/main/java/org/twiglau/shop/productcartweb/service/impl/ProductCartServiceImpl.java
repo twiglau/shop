@@ -43,6 +43,8 @@ public class ProductCartServiceImpl implements IProductCartService {
     private static final String SORTED_SUFFIX = ":sorted";
     /** 与 user-key cookie 的 30 天有效期对齐，每次写购物车后滑动刷新 */
     private static final int CART_TTL_SECONDS = 30 * 24 * 60 * 60;
+    /** 单个商品最大购买数量，数量控件与后端共用 */
+    private static final int MAX_CART_ITEM_NUMBER = 99;
 
     /**
      * 严格原子的临时车合并脚本：Redis 单线程执行「读临时车 sorted + 逐项合并 + 写登录车 + 删临时车」，
@@ -193,15 +195,16 @@ public class ProductCartServiceImpl implements IProductCartService {
     public void changeCartItemNumber(UserInfo userInfo, Long skuId, Integer number) {
         assertRedisAvailable();
         String cartKey = cartKey(userInfo);
-        if (number == null || number <= 0) {
-            doDeleteCartItemBySkuId(userInfo, skuId);
+        if (number == null || number < 1) {
+            // 数量最小为 1：不允许通过改数量接口隐式删除商品，删除只走 deleteCartItemBySkuId
             return;
         }
+        int targetNumber = Math.min(number, MAX_CART_ITEM_NUMBER);
         CartItem cartItem = getCartItemBySkuId(cartKey, skuId);
         if (cartItem == null) {
             return;
         }
-        cartItem.setNumber(number);
+        cartItem.setNumber(targetNumber);
         if (!redisUtils.hset(cartKey, skuId.toString(), gson.toJson(cartItem))) {
             throw new CartServiceUnavailableException("购物车服务暂时不可用，请稍后重试");
         }

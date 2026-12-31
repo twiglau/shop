@@ -12,7 +12,10 @@ import org.twiglau.shop.common.vo.CartItem;
 import org.twiglau.shop.common.vo.UserInfo;
 
 import javax.servlet.http.HttpServletRequest;
+import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 购物车页面与交互接口。
@@ -78,6 +81,26 @@ public class ProductCartController {
     public String deleteCartItem(HttpServletRequest request, Long skuId) {
         productCartService.deleteCartItemBySkuId(userInfo(request), skuId);
         return "redirect:" + baseUrl + "/shop/cart/index";
+    }
+
+    /** 数量步进器 AJAX 更新：返回服务端最新数量、小计与整车汇总，避免整页刷新 */
+    @GetMapping("/changeNumberAjax")
+    @ResponseBody
+    public Map<String, Object> changeNumberAjax(HttpServletRequest request, Long skuId, Integer number) {
+        UserInfo userInfo = userInfo(request);
+        productCartService.changeCartItemNumber(userInfo, skuId, number);
+        Cart cart = productCartService.getUserCart(userInfo);
+        CartItem changed = cart.getCartItems() == null ? null : cart.getCartItems().stream()
+                .filter(item -> skuId != null && skuId.equals(item.getSkuId()))
+                .findFirst()
+                .orElse(null);
+        Map<String, Object> data = new HashMap<>();
+        data.put("skuId", skuId);
+        data.put("number", changed == null ? 0 : changed.getNumber());
+        data.put("subtotal", changed == null ? BigDecimal.ZERO : changed.getSubtotal());
+        data.put("totalNumber", cart.getTotalNumber());
+        data.put("totalPrice", cart.getTotalPrice());
+        return data;
     }
 
     /** 供订单模块通过 Feign 调用：获取已勾选购物项并刷新实时价；降级响应由 CartDegradationHandler 统一处理 */

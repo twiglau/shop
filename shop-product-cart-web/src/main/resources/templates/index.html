@@ -9,6 +9,7 @@
     <script src="/js/jquery-3.1.1.min.js" charset="utf-8"></script>
     <link rel="stylesheet" href="/css/One_mainFoot.css">
     <link rel="stylesheet" href="/css/font-awesome-4.7.0/css/font-awesome.css"/>
+    <link rel="stylesheet" href="/css/cart.css"/>
 </head>
 <body>
 <header>
@@ -108,18 +109,24 @@
                             <li>
                                 <p class="dj" th:text="'￥'+${cartInfo.price}">4599.00</p>
                             </li>
-                            <li>
-                                <p th:skuId="${cartInfo.skuId}">
-                                    <span>-</span>
-                                    <span th:text="${cartInfo.number}">5</span>
-                                    <span>+</span>
-                                </p>
+                            <li class="cart-qty-cell">
+                                <div class="qty-stepper"
+                                     th:attr="data-sku-id=${cartInfo.skuId}, data-number=${cartInfo.number}">
+                                    <button type="button" class="qty-btn js-minus"
+                                            th:disabled="${cartInfo.number == null or cartInfo.number <= 1}"
+                                            aria-label="减少数量">−</button>
+                                    <input type="text" class="qty-num js-num" th:value="${cartInfo.number}"
+                                           inputmode="numeric" autocomplete="off" aria-label="购买数量"/>
+                                    <button type="button" class="qty-btn js-plus" aria-label="增加数量">+</button>
+                                </div>
                             </li>
-                            <li style="font-weight:bold"><p class="zj"
-                                                            th:text="'￥'+${#numbers.formatDecimal(cartInfo.subtotal,1,2)}">
-                                ￥22995.00</p></li>
-                            <li>
-                                <p th:skuId="${cartInfo.skuId}">删除</p>
+                            <li class="cart-subtotal-cell">
+                                <p class="zj" th:text="'￥'+${#numbers.formatDecimal(cartInfo.subtotal,1,2)}">
+                                    ￥22995.00</p>
+                            </li>
+                            <li class="cart-del-cell">
+                                <a href="javascript:void(0);" class="cart-del"
+                                   th:attr="data-sku-id=${cartInfo.skuId}">删除</a>
                             </li>
                         </ol>
                     </div>
@@ -220,6 +227,7 @@
 <div class="one_footer">
 
 </div>
+<div class="cart-toast" id="cartToast"></div>
 </body>
 <script src="/js/index.js" charset="utf-8"></script>
 <script type="text/javascript">
@@ -404,12 +412,6 @@
         }
 
     })
-    //确定删除弹框移入我的关注
-    $(".One_isDel>div:last-child button:last-child").click(function () {
-        $(".One_isDel").hide();
-        $(".One_mb").show();
-        $(".One_DengLu").show();
-    })
     //移到我的关注
     $(".One_ShopFootBuy>div:first-child ul li:nth-child(3)").click(function () {
         $(".check").each(function (index) {
@@ -458,41 +460,92 @@
         $(".One_mb").show();
         $(".One_clearShop").show()
     })
-    //购物车+ -
-    //鼠标移入变小手
-    $(".One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(4) p:first-child span").mouseover(function () {
-        $(this).css("cursor", "pointer")
-    })
-    //+
-    $(".One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(4) p:first-child span:last-child").click(function () {
-        var add = $(this).prev("span").html();
-        add++;
-        $(this).prev("span").html(add);
-        //总价
-        var dj = $(this).parent().parent().prev().children(".dj").html().substring(1);
-        var sl = $(this).prev("span").html();
-        $(this).parent().parent().parent().children("li:nth-child(5)").children(".zj").html("￥" + dj * sl + ".00")
-        sumSumPrice();
+    // 购物车数量步进器：AJAX 更新，返回后以服务端数据为准
+    function showCartToast(msg) {
+        var $toast = $("#cartToast");
+        $toast.text(msg).addClass("show");
+        clearTimeout($toast.data("timer"));
+        $toast.data("timer", setTimeout(function () {
+            $toast.removeClass("show");
+        }, 2000));
+    }
 
-        window.location.href = "/shop/cart/changeNumber?skuId=" + $(this).parent("p").attr("skuId") + "&number=" + add;
-    })
-    //-
-    $(".One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(4) p:first-child span:first-child").click(function () {
-        var jian = $(this).next("span").html();
-        jian--;
-        if (jian <= 0) {
-            jian = 0;
+    function setStepperBusy($box, busy) {
+        $box.data("busy", busy);
+        if (busy) {
+            $box.find(".qty-btn, .qty-num").prop("disabled", true);
+            return;
         }
-        $(this).next("span").html(jian);
-        //总价
-        var dj = $(this).parent().parent().prev().children(".dj").html().substring(1);
-        var sl = $(this).next("span").html();
-        $(this).parent().parent().parent().children("li:nth-child(5)").children(".zj").html("￥" + dj * sl + ".00")
-        sumSumPrice();
+        var current = parseInt($box.attr("data-number"), 10) || 1;
+        $box.find(".js-minus").prop("disabled", current <= 1);
+        $box.find(".js-plus").prop("disabled", false);
+        $box.find(".js-num").prop("disabled", false);
+    }
 
-        window.location.href = "/shop/cart/changeNumber?skuId=" + $(this).parent("p").attr("skuId") + "&number=" + jian;
+    function updateCartNumber($box, next) {
+        if ($box.data("busy")) {
+            return;
+        }
+        var previous = parseInt($box.attr("data-number"), 10) || 1;
+        if (next === previous) {
+            return;
+        }
+        setStepperBusy($box, true);
+        $.getJSON("/shop/cart/changeNumberAjax", {
+            skuId: $box.attr("data-sku-id"),
+            number: next
+        }).done(function (res) {
+            $box.attr("data-number", res.number);
+            $box.find(".js-num").val(res.number);
+            var $row = $box.closest("ol");
+            $row.find(".zj").text("￥" + Number(res.subtotal).toFixed(2));
+            $(".One_ShopFootBuy .sumNum").text(res.totalNumber);
+            $(".One_ShopFootBuy .fnt").text("￥" + Number(res.totalPrice).toFixed(2));
+        }).fail(function () {
+            $box.find(".js-num").val(previous);
+            showCartToast("数量更新失败，请稍后重试");
+        }).always(function () {
+            setStepperBusy($box, false);
+        });
+    }
 
-    })
+    $(".One_ShopCon").on("click", ".qty-stepper .js-minus, .qty-stepper .js-plus", function () {
+        var $box = $(this).closest(".qty-stepper");
+        var current = parseInt($box.attr("data-number"), 10) || 1;
+        var next = current + ($(this).hasClass("js-plus") ? 1 : -1);
+        if (next < 1) {
+            return;
+        }
+        if (next > 99) {
+            showCartToast("单件商品最多购买 99 件");
+            return;
+        }
+        updateCartNumber($box, next);
+    });
+
+    $(".One_ShopCon").on("change", ".qty-stepper .js-num", function () {
+        var $box = $(this).closest(".qty-stepper");
+        var previous = parseInt($box.attr("data-number"), 10) || 1;
+        var next = parseInt($(this).val(), 10);
+        if (isNaN(next)) {
+            next = previous;
+        }
+        if (next > 99) {
+            next = 99;
+            showCartToast("单件商品最多购买 99 件");
+        }
+        if (next < 1) {
+            next = 1;
+        }
+        $(this).val(next);
+        updateCartNumber($box, next);
+    });
+
+    $(".One_ShopCon").on("keydown", ".qty-stepper .js-num", function (e) {
+        if (e.key === "Enter") {
+            $(this).blur();
+        }
+    });
     //选中当前商品背景变色
     $(".check").each(function (index) {
         $(".check").eq(index).click(function () {
@@ -505,45 +558,24 @@
             }
         })
     })
-    //商品删除鼠标移入变色
-    $(".One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(6) p").mouseover(function () {
-        $(this).css({"cursor": "pointer", "color": "#e64346"});
-    }).mouseout(function () {
-        $(this).css({"cursor": "pointer", "color": "gray"});
-    })
-    $(".One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(6) p:nth-child(2)").click(function () {
+    // 删除商品：.cart-del 触发确认弹窗
+    $(".One_ShopCon").on("click", ".cart-del", function () {
+        $(".One_isDel").data("sku-id", $(this).attr("data-sku-id"));
         $(".One_mb").show();
-        $(".One_moveMyGz").show();
-    })
-    $(".One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(6) p:last-child").click(function () {
-        $(".One_mb").show();
-        $(".One_DengLu").show();
-    })
-    //点击删除
-    //点击删除出现弹框
+        $(".One_isDel").show();
+    });
     $(".One_isDel>p img").click(function () {
         $(".One_mb").hide();
         $(".One_isDel").hide();
-    })
-    $(".One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(6) p:first-child").click(function () {
-        $(".One_mb").show();
-        $(".One_isDel").show();
-        var that = $(this);
-        //确定删除
-        $(".One_isDel>div:last-child button:first-child").click(function () {
-            $(".One_mb").hide();
-            $(".One_isDel").hide();
-            that.parent().parent().parent().parent().remove();
-
-            if ($(".check").length == 0) {
-                $(".allCheck").prop("checked", false);
-                $(".sumNum").html("0");
-                $(".fnt").html("￥ 0.00");
-            }
-
-            window.location.href = "/shop/cart/deleteCartItem?skuId=" + that.attr("skuId");
-        })
-    })
+    });
+    $(".One_isDel>div:last-child button:first-child").click(function () {
+        var skuId = $(".One_isDel").data("sku-id");
+        $(".One_mb").hide();
+        $(".One_isDel").hide();
+        if (skuId) {
+            window.location.href = "/shop/cart/deleteCartItem?skuId=" + skuId;
+        }
+    });
     /*    //页面滚动删除去结算固定定位隐藏
         $(document).scroll(function(){
             if($(".fix").offset().top>$(".fix1").offset().top){
