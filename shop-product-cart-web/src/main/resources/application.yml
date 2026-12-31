@@ -42,6 +42,9 @@ resilience4j:
 shop:
   web:
     base-url: ${SHOP_WEB_BASE_URL:http://localhost:8081}
+  cookie:
+    # user-key 临时车 cookie 的 Secure 开关：本地 HTTP 保持 false，生产 HTTPS 用 COOKIE_SECURE=true 打开
+    secure: ${COOKIE_SECURE:false}
 
 eureka:
   client:
